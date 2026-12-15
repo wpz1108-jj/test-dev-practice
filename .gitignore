@@ -1,0 +1,25 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python & Pytest
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+htmlcov/
+.coverage
+
+# Local Env & Secrets (严禁提交真实密码或 Token)
+.env
+*.local.env
+*secret*
+
+# Docker local volumes / SUT runtime data
+sut-deploy/db/
+sut-deploy/data/
+sut-deploy/files/
+sut-deploy/storage/
