@@ -25,6 +25,9 @@
 - 禁用校验：名下有未归还资产时允许禁用员工，资产不自动归还（查 `users.activated=0`、`assets.assigned_to` 不变）
 - 删除校验：名下有未归还资产时禁止删除员工，提示 `This item cannot be deleted`（查 `users.deleted_at` 为空）
 
-## 4. 后续进阶专项（按实测进度逐步补充，不空填）
-- 状态转换、字段边界与并发抢占测试（Day 3 开展）
-- API 绕过前端校验、弱网/断网与 CSV 导入边界测试（第 2 周开展）
+## 4. 边界值、安全与并发实测（Day 3 已完成首轮）
+- 唯一键与空格去重：`asset_tag` 重复及前后加空格（`' ASSET-001 '`）均被后端拦截
+- 金额边界与数据库极限：`purchase_cost` 拦截 `-100`；允许 14 位超大数入库（缺业务上限）；20 个 `9` 被友好拦截在 `DECIMAL(20,2)` 上限 `999999999999999999.99`（无 500 溢出）
+- XSS 转义：`notes` 输入 `<script>alert('xss')</script>` 刷新后原样纯文本渲染，无弹窗
+- 双标签页并发抢占借出：第二人提交返回 `302` + `That asset is not available for checkout!`，`assets` 与 `action_logs` 无脏数据、`laravel.log` 无报错
+- 后续待测专项：API 绕过前端校验、弱网/断网、CSV 批量导入边界（第 2 周开展）
