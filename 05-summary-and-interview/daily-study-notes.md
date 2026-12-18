@@ -1,0 +1,135 @@
+# 每日基础知识点速查手册（Day 1 ～ Day 25）
+
+> **用途**：专门收录每天学习的基础理论与语法速查（不含项目日志），按 **Day 1 / Day 2 / Day 3 ...** 顺序归档，复习和查概念时直接打开本文件，无需翻聊天记录。以后每天学新知识点都会同步追加到这里。
+
+---
+
+## Day 1（2026-12-15）：测试流程 + 等价类/边界值 + MySQL 单表查询
+
+### 1. 软件测试 7 步标准流程
+`需求评审 → 测试计划 → 编写与评审用例 → 冒烟测试 → 系统/功能测试 → 缺陷闭环与回归测试 → 测试报告与上线`
+- **冒烟测试（Smoke Test）**：时机在**开发刚提测、正式全面测试之前**；目的是**准入把关**，花几分钟先测核心主流程，不通直接打回。
+- **回归测试（Regression Test）**：时机在**开发修复 Bug 后或上线前**；目的除了**验证原 Bug 已修好**，更核心是**确认修改代码没有把周边原本正常的功能改坏**。
+
+### 2. 用例设计前 2 大方法（专测单个输入项）
+- **等价类划分**：把输入按规则分成**有效等价类**（合法数据）和**无效等价类**（非法数据），每类挑 1 个代表值即可；测无效等价类时**一次只触发一个非法条件**，避免互相干扰。
+- **边界值分析**：专盯范围边缘 `±1` 错误（`>` 写成 `>=`）。
+  - **上点**：边界本身（如 `[1, 100000]` 中的 `1`、`100000`）
+  - **离点**：紧挨边界跨出去的点（如 `0`、`100001`，也可补充有效内侧 `2`、`99999`）
+  - **内点**：范围中间正常值（如 `50000`）
+
+### 3. MySQL 单表查询速查表
+| 关键字 / 语法 | 作用 | 示例 |
+| :--- | :--- | :--- |
+| `SELECT ... FROM ...` | 查指定列（全列写 `*`，`*` 与列名二选一） | `SELECT id, name, price FROM assets;` |
+| `DISTINCT` | 结果去重 | `SELECT DISTINCT department FROM assets;` |
+| `WHERE` / `AND` / `OR` | 分组前筛选单行（同层只能写 1 个 `WHERE`） | `SELECT * FROM assets WHERE category = 'Laptop' AND price > 5000;` |
+| `IN (...)` | 匹配列表任意值（**英文逗号隔开，非 `or`**） | `SELECT name, status FROM assets WHERE status IN ('Ready', 'Broken');` |
+| `BETWEEN a AND b` | 闭区间范围（含 `a` 和 `b`） | `SELECT * FROM assets WHERE price BETWEEN 5000 AND 12000;` |
+| `LIKE` | 模糊匹配（`%` 任意多字符，`_` 单字符） | `SELECT * FROM assets WHERE name LIKE 'ThinkPad%';` |
+| `IS NULL` / `IS NOT NULL` | 判空（**不能写 `= NULL` 或 `!= NULL`**） | `SELECT * FROM assets WHERE assigned_to IS NULL;` |
+| `ORDER BY ... ASC/DESC` | 升序（默认）/ 降序排序 | `SELECT name, price FROM assets ORDER BY price DESC;` |
+| `LIMIT n` / `LIMIT m, n` | 限制返回条数 / 分页 | `SELECT name, price FROM assets ORDER BY price DESC LIMIT 3;` |
+| `COUNT()` / `SUM()` / `AVG()` / `MAX()` / `MIN()` | 计数 / 求和 / 均值 / 最大 / 最小 | `SELECT COUNT(*) AS total, SUM(price) AS total_price FROM assets;` |
+| `GROUP BY` | 按列分组统计（见“每个/各”必写） | `SELECT department, COUNT(*) FROM assets GROUP BY department;` |
+| `HAVING` | **分组后**过滤整组结果（可写聚合函数） | `SELECT category, COUNT(*) AS cnt FROM assets GROUP BY category HAVING cnt > 5;` |
+
+- **书写顺序**：`SELECT` → `FROM` → `WHERE` → `GROUP BY` → `HAVING` → `ORDER BY` → `LIMIT`
+- **逻辑执行顺序**：`FROM / JOIN` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`
+- **`WHERE` vs `HAVING`**：`WHERE` 分组前滤单行（不能用聚合函数与 `SELECT` 别名）；`HAVING` 分组后滤整组（没分组绝不写 `HAVING`）。
+- **`COUNT(*)` vs `COUNT(字段名)`**：`COUNT(*)` 统计所有行（含 `NULL`）；`COUNT(assigned_to)` 忽略 `NULL`。
+- **`AVG()` 坑点**：`AVG(col)` 默认跳过 `NULL` 不计入分母；若空值按 0 摊入总数，写 `AVG(IFNULL(col, 0))`。
+
+---
+
+## Day 2（2026-12-16）：判定表/场景法 + MySQL 多表联查与子查询
+
+### 1. 用例设计后 2 大方法
+- **判定表法（Decision Table）**：专治**多条件排列组合**（出现“如果…并且…或者…否则…”时，列出条件真值表，每列对应 1 条用例）。
+- **场景法（Scenario Method）**：专治**跨页面多步骤业务流**——拆成 **基本流**（正常主干道）+ **备选流**（中途异常、取消、断网、状态变更、并发操作同一对象）。
+- **4 大方法一句话分工**：单输入项用 **等价类 + 边界值**；多条件组合用 **判定表**；多步骤业务流用 **场景法**。
+
+### 2. MySQL 多表联查与子查询速查表
+假设 `assets`（别名 `a`）：`id, name, category_id, price, assigned_to`；`users`（别名 `u`）：`id, username, department`。
+
+| 类型 | 大白话作用 | 标准语法示例 |
+| :--- | :--- | :--- |
+| **`INNER JOIN ... ON`** | **只要两表交集**（匹配不上的直接丢掉） | `SELECT a.name, u.username FROM assets a INNER JOIN users u ON a.assigned_to = u.id;` |
+| **`LEFT JOIN ... ON`** | **左表全保留**，右表配不上自动补 `NULL` | `SELECT a.name, u.username FROM assets a LEFT JOIN users u ON a.assigned_to = u.id;` |
+| **反查缺失数据**（`LEFT JOIN + IS NULL`） | 找出“左表有、右表没有”的记录（用**右表主键 `id`** 判空最稳） | `SELECT u.id, u.username FROM users u LEFT JOIN assets a ON u.id = a.assigned_to WHERE a.id IS NULL;` |
+| **标量子查询**（返回 1 个值） | 括号里先算 1 个值（如平均价），外层做 `>` / `=` 比较 | `SELECT asset_tag, name, purchase_cost FROM assets WHERE deleted_at IS NULL AND purchase_cost > (SELECT AVG(purchase_cost) FROM assets WHERE deleted_at IS NULL);` |
+| **列表子查询**（`IN`） | 括号里先查出一串 ID，外层用 `IN` 匹配 | `SELECT name, price FROM assets WHERE category_id IN (SELECT id FROM categories WHERE cat_name = 'Laptop');` |
+
+- **多表联查 4 条铁律**：
+  1. `ON` 找关联看业务编号而非名字相同：**子表 `*_id` / `assigned_to` 连主表 `id`**；
+  2. **`LEFT JOIN` 的 `ON ... AND` vs `WHERE`**：筛右表同时保左表全量，右表条件必须放 **`ON ... AND`**；放 `WHERE` 会把未匹配的 `NULL` 行滤掉，退化成 `INNER JOIN`；
+  3. **`LEFT JOIN` 分组计数**：统计左表每人匹配到多少条右表记录，必须用 **`COUNT(右表.id)`**（不能用 `COUNT(*)`，否则 0 会变 1）；
+  4. **单引号口诀**：表名/列名不加、纯数字不加、**具体文字必加英文单引号 `''`**。
+
+---
+
+## Day 3（2026-12-17）：进阶设计法 + HTTP/数据库三键 + Linux 20 命令 + Python 第 1 课
+
+### 1. 2 个进阶用例设计思维
+- **状态转换法（State Transition）**：画清对象状态节点与流转箭头，**专测不合法的状态跳转**（如 `Pending` → 借出、`Deployed` → 直接删除）。
+- **错误推测法（Error Guessing）**：凭经验专拿最易漏校验的脏数据砸系统（重复唯一键+空格、负数/超极限金额、超长字符、`<script>` XSS、双标签页并发抢占）。
+
+### 2. HTTP 状态码高频辨析
+- 大类口诀：`2xx` 成功、`3xx` 跳转（如 `302` 重定向）、`4xx` 客户端问题（`400`/`422` 校验失败、`404` 路径不存在）、`5xx` 服务端问题。
+- **`401` vs `403`**：
+  - `401 Unauthorized`：**未认证**（没登录、没带 Token 或 Token 过期）；
+  - `403 Forbidden`：**无权限**（已登录，但角色级别不够，如普通员工访问管理员接口）。
+- **`500` vs `502` vs `504`**（浏览器 → Nginx 网关 → 后端应用）：
+  - `500 Internal Server Error`：后端代码内部报错/抛未捕获异常 → 查应用日志（如 `laravel.log`）；
+  - `502 Bad Gateway`：网关连不上后端（后端进程挂了/OOM/未启动） → `ps` 查进程与容器状态；
+  - `504 Gateway Timeout`：后端活着但响应超时（慢 SQL / 死锁 / 下游卡死） → 查慢查询与耗时链路。
+
+### 3. 数据库 3 大核心键
+- **主键（PK）**：唯一 + 绝不能为 `NULL`，每表仅 1 个（如 `assets.id`）。
+- **唯一键（UK）**：整列不重复（如 `assets.asset_tag`、`users.username`）；若库表**未建唯一键**，并发重复写入不会报 500，而是**静默写入重复脏数据**。
+- **外键（FK）**：指向另一张表主键维护关联；开源/互联网系统常在代码层维护**逻辑外键**（Navicat 外键页签为空，去「设计表 → 索引」看 `*_id`）。
+
+### 4. Linux 高频 20 命令四组速查表
+- **第 1 组·进程管理（2 个）**：`ps`（`ps -ef` / `ps aux` 查进程 PID）、`kill`（`kill -9 <PID>` 强杀进程）。
+- **第 2 组·文件与日志统计（9 个）**：`cd`（切目录）、`ls`（`ls -la` 看权限大小）、`cat`（看小文件全文）、`tail`（`tail -n 50` / **`tail -f` 实时追日志**）、`grep`（`grep -i "error"` 搜关键字）、`wc`（`wc -l` 统计行数，常接管道 `|`）、`du`（`du -sh *` 看目录/文件占用）、`echo`（打印/写入测试内容）、`find`（`find /var -name "*.log"` 查找文件）。
+- **第 3 组·网络排查（4 个）**：`ping`（测连通与延迟）、`curl`（`curl -I` / `curl -v` 命令行发 HTTP 请求与测端口）、`telnet`（`telnet host port` 测端口通不通）、`netstat`（`netstat -tunlp` 查监听端口与占用进程）。
+- **第 4 组·资源与基础操作（5 个）**：`df`（`df -h` 查磁盘剩余空间）、`free`（`free -h` / `free -m` 查内存）、`chmod`（`chmod +x` / `755` 改权限）、`tar`（`tar -czvf` 压缩 / `tar -xzvf` 解压）、`vim`（`i` 编辑 → `Esc` 退出编辑 → `:wq` 保存退出 / `:q!` 强退）。
+- *(容器排错提示：精简版 Docker 镜像常缺 `ping`/`telnet`/`netstat`/`vim`，可切本机 WSL 练习或用 `curl -v` 替代测端口。)*
+
+### 5. 测试向 Python 补底第 1 课：JSON / 字典 / 列表嵌套解析
+```python
+resp = {
+    "total": 2,
+    "rows": [
+        {"id": 1, "asset_tag": "ASSET-001", "status_label": {"id": 2, "name": "Ready to Deploy"}, "assigned_to": {"id": 2, "username": "staff01"}},
+        {"id": 2, "asset_tag": "ASSET-002", "status_label": {"id": 1, "name": "Pending"}, "assigned_to": None}
+    ]
+}
+```
+1. **层层取值**：`resp["rows"][0]["status_label"]["name"]` → `"Ready to Deploy"`（列表下标从 `0` 开始）。
+2. **安全取值与判空**：键可能缺失用 `.get("key", 默认值)` 防 `KeyError`；值为 `None` 时必须先 `if item["assigned_to"] is not None:` 再取下层键，否则报 `TypeError`。
+3. **遍历列表**：`for item in resp["rows"]: ...`
+4. **JSON 互转**：`import json`；字符串转字典 `json.loads(s)`，字典转字符串 `json.dumps(d, ensure_ascii=False)`。
+
+---
+
+## Day 4（2026-12-18）：Linux 后 9 命令实操细节补充
+
+### 1. 网络排查（4 个）核心参数
+- **`ping -c N <host>`**：Linux 默认无限发包，必须加 `-c 次数` 或 `Ctrl+C` 停止。
+- **`curl -I <url>` / `curl -v <url>`**：`-I` 仅看响应头与 HTTP 状态码；`-v` 显示完整 TCP 握手与请求/响应头（精简容器缺 `telnet` 时可直接用 `curl -v` 测端口连通性）。
+- **`telnet <host> <port>`**：测目标端口是否开放（出现 `Connected` 即通；退出按 `Ctrl+]` 再输 `quit`）。
+- **`netstat -tunlp`（现代替代 `ss -tunlp`）**：查监听端口与进程（`-t` TCP、`-u` UDP、`-n` 数字显示、`-l` 监听中、`-p` 显示 PID，常需 `sudo`）。
+
+### 2. 资源与基础操作（5 个）核心参数
+- **`df -h`**：查磁盘分区剩余空间（定位日志打满磁盘引发的 `500`）。
+- **`free -h` / `free -m`**：查内存占用，重点看 `available` 剩余可用内存（排查 OOM 导致的 `502`）。
+- **`chmod` 权限数字口诀**：`r(读)=4`、`w(写)=2`、`x(执行)=1`。例如 `755` = 所有者 `rwx(7)`、同组 `r-x(5)`、其他人 `r-x(5)`；加执行权限可简写 `chmod +x <file>`。
+- **`tar` 打包压缩与解压**：`tar -czvf 包名.tar.gz 源路径`（打包压缩）、`tar -xzvf 包名.tar.gz`（解压）；`-c` 创建、`-x` 解压、`-z` gzip、`-v` 显示过程、`-f` 指定文件名（放最后）。
+- **`vim` 最简闭环**：`i` 进入编辑模式 → 修改内容 → `Esc` 退回命令模式 → `:wq` 保存退出 / `:q!` 不保存强退。
+
+### 3. MySQL 引号使用 4 条铁律（补记）
+- **英文单引号 `''`**：查具体内容值——**字符串文字**（`'Pending'`）、**日期时间**（`'2029-01-01'`）。
+- **啥都不加**：**数字**（`100`、`12.35`）、**`NULL`**、**普通英文表名/列名/关键字**。
+- **反引号 `` ` ``**：**中文别名、带空格的别名**，或与关键字冲突的字段名（如 `` AS `资产数量` ``）。
+- **双引号 `""`**：MySQL 日常查询**基本不用**（部分严格 SQL 模式下双引号表示标识符而非字符串，容易踩坑）。

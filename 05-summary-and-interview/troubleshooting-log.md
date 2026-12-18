@@ -68,22 +68,45 @@
 
 ### Day 3（2026-12-17）
 - **今日进度**：
-  - **基础任务**：完成 HTTP 状态码（`401`/`403`、`500`/`502`/`504`）与数据库主键/唯一键/外键场景辨析；在 `snipeit_app` Docker 容器终端完成 Linux 第 1、2 组 11 个高频命令实敲（`ps`/`kill`/`cd`/`ls`/`cat`/`tail`/`grep`/`wc`/`du`/`echo`/`find`）。
-  - **项目任务**：完成 Snipe-IT 唯一键/空格去重、金额极端边界（`-100` / 14 位大数 / 20 个 `9` 卡在 `DECIMAL(20,2)`）、XSS 纯文本转义、双标签页并发抢占借出（F12 + 查库 + `laravel.log` 三证合一）实测；在 Navicat 对真实 `snipeit` 库跑通 3 条多表联查与聚合核验 SQL。
-- **遇到的报错 / 卡点现象**：
-  - **概念小失误**：HTTP 无权限误记为 `402`（应为 `403`）；对“数据库未建唯一键”的后果判断反了（无唯一键不会报 500，而是静默写入重复脏数据）。
-  - **Linux 终端语法**：敲出 `ls-a`、`ls-la` 报 `command not found`（命令与参数间漏空格）。
-  - **真库多表 SQL 排错（6 类典型坑）**：
-    1. Navicat「外键」页签为空，看不出表关联字段；
-    2. 字段太多难以横向核对；
-    3. 拼写与空格错误（`form`、`ona.assigned_to`、`ssets.assigned_to`、`b.usersname`、误写 `users.name` 实为 `username`）；
-    4. 报 **`1054`**：别名与原表名叠加（`a.assets.deleted_at`）或起别名后在 `WHERE` 中混用原表名；
-    5. 报 **`1052`**：`ON assigned_to = id` 字段歧义、`LEFT JOIN` 左主表选错成自连接、连续写两个 `ON` 漏写 `LEFT JOIN`、漏加 `WHERE assets.deleted_at IS NULL`。
+  - **基础任务**：完成 HTTP 状态码（`401`/`403`、`500`/`502`/`504`）与数据库主键/唯一键/外键场景辨析；在 `snipeit_app` Docker 容器终端完成 Linux 第 1、2 组 11 个高频命令实敲（`ps`/`kill`/`cd`/`ls`/`cat`/`tail`/`grep`/`wc`/`du`/`echo`/`find`）；晚间完成 3 道脱稿 SQL 盲写加练并沉淀 10 条 SQL 核心排错法则。
+  - **项目任务**：完成 Snipe-IT 唯一键/空格去重、金额完整边界（`-100` / 14 位多币种 By Design / 20 个 `9` 卡在 `DECIMAL(20,2)` 无 500 溢出）、XSS 纯文本转义、双标签页并发抢占借出（F12 + 查库 + `laravel.log` 三证合一）实测；在 Navicat 对真实 `snipeit` 库跑通 3 条多表联查与聚合核验 SQL；定稿 12/18～1/8 22 天冲刺终版 `PLAN.md`。
+- **遇到的报错 / 卡点现象与融合总结**：
+  - **概念与 Linux 小失误**：HTTP 无权限误记为 `402`（应为 `403`）；对“数据库未建唯一键”的后果判断反了（无唯一键不会报 500，而是静默写入重复脏数据）；Linux 终端敲出 `ls-a`/`ls-la` 漏空格报 `command not found`。
+  - **SQL 实操与脱稿盲写 10 大卡点融合复盘**：
+    1. **看不懂表关系（`ON` 不知连什么）**：Navicat「外键」页签为空（Snipe-IT 用代码维护逻辑外键，未建物理外键）→ 去「设计表 → 索引」找 `*_id`（如 `model_id`、`status_id`）和 `assigned_to` 连对方表 `id`（切忌拿 `assets.id` 误连 `models.id`）。
+    2. **Navicat 表太宽不好对照**：单条看切右下角「表单视图」，查库核对直接用「查询编辑器」只 `SELECT` 目标列。
+    3. **拼写与基础标点失误**：`form`（`FROM`）、`ona.assigned_to`（漏空格）、`ssets`/`asset.`（漏字母）、`moders`（`models`）、`b.usersname`/`b.name`（实为 `username`），以及 **`SELECT` 最后一个字段末尾多打逗号**（如 `purchase_cost, from`）。
+    4. **别名与原表名叠加/混用（报 `1054`）**：禁止 `a.assets.deleted_at` 或起了别名后在 `WHERE` 混写原表名；整条 SQL 必须统一。
+    5. **`LEFT JOIN` 主表与多表结构错误（报 `1052`）**：保留所有资产时左主表必须放 `FROM assets`；每连一张表必须完整写一遍 `LEFT JOIN ... ON ...`；`ON` 字段必须带表前缀防止 `id` 歧义；多表同名列用 `AS` 区分表头（如 `assets.name AS asset_name`）。
+    6. **何时用 `LEFT JOIN` vs `INNER JOIN`，以及 `AND` 放 `ON` 还是 `WHERE`（🔥 面试核心）**：
+       - 左表未匹配数据要保留（“所有/全部/即使……也保留/含未……”）→ `LEFT JOIN`；反查缺失（“没有……/未……”）→ `LEFT JOIN ... WHERE 右表.id IS NULL`；只看已匹配交集 → `INNER JOIN`。
+       - **右表过滤条件必须写进 `ON ... AND 右表条件`**（如 `ON users.id = assets.assigned_to AND assets.deleted_at IS NULL`）：若误放进 `WHERE`，会把右表补成 `NULL` 的左表记录整行筛掉，导致 `LEFT JOIN` 退化成 `INNER JOIN`（反查缺失 `WHERE 右表.id IS NULL` 除外）；同时注意 1 对多连接会产生行数膨胀。
+    7. **`AVG()` 分母与 `NULL` 陷阱**：`AVG(purchase_cost)` 默认直接跳过 `NULL`（不当 0 也不计入分母）；若业务要求空值按 `0` 摊入总数，须改写为 `AVG(IFNULL(purchase_cost, 0))`。
+    8. **SQL 逻辑执行顺序（非“从右往左”）**：`FROM / JOIN ... ON` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`。因此 `WHERE` 不能用 `SELECT` 的 `AS` 别名，而 `ORDER BY` 可以；平时写 SQL 顺着此逻辑顺序敲最不易乱。
+    9. **子查询与单层 `WHERE` 规范**：同一层查询**只能有一个 `WHERE`**，多条件用 `AND` 连接（不可连写两个 `WHERE`）；无 `GROUP BY` 时不写 `HAVING` 或多余的 `COUNT()`；标量子查询筛选软删除时，**子查询内层与主查询外层均需加 `deleted_at IS NULL`**，别漏 `LIMIT`。
+    10. **分组遗漏**：题干出现“统计每个员工/每个分类”时，有聚合函数必配 `GROUP BY`（如 `GROUP BY users.id, users.username`）。
 - **排查过程**：
-  - 打开 Navicat「设计表 → 索引」识别逻辑外键字段（`*_id` 与 `assigned_to`），切换「表单视图」并在查询编辑器中只 `SELECT` 目标列；对照 `1052`/`1054` 报错逐条修正表前缀、别名统一性与 `AS` 别名后在真库全部跑通。
-  - 在资产编辑页进一步用 20 个 `9` 测试 `purchase_cost` 极限值，结合 F12 Network 观察返回 `302` 与提示信息，定位到后端精确校验了数据库 `DECIMAL(20,2)` 上限。
+  - 在 Navicat 中结合「设计表 → 索引」与 `1052`/`1054` 报错逐条修正 3 道真库多表 SQL 并全部跑通；晚间通过 3 道脱稿盲写题暴露并逐项复盘 `ON` 条件位置、末尾逗号、单层 `WHERE` 与子查询内外层软删除过滤问题。
+  - 在资产编辑页用 20 个 `9` 测试 `purchase_cost` 极限值，结合 F12 Network 观察 `302` 提示确认后端精确校验 `DECIMAL(20,2)` 上限；从国际化多币种业务视角修正认知（14 位大额属 By Design，非漏洞）。
 - **根本原因与解决方案**：
-  - Snipe-IT 这类开源系统普遍采用**代码层逻辑外键**而非数据库物理外键，因此需通过「索引」与命名规律（`*_id` 连对方表 `id`）找关联键；SQL 别名全句必须统一（起别名就全程用别名，不起就全程用原表名），多表同名列（如 `name`）一律用 `AS` 区分表头。
+  - 逻辑外键需通过索引与 `*_id` 命名规律定位；SQL 手写不熟集中在脱离自动补全后的标点/拼写、关联键错配及 `LEFT JOIN` 执行时机混淆，已纳入每日 30 分钟脱稿盲写专项清零。
 - **今日收获 / 避坑总结**：
-  - 边界测试结合数据库字段类型（如 `DECIMAL(20,2)`）才能测出真正有深度的后端校验边界；
-  - 用“F12 状态码 + Navicat 查库 + 容器 `laravel.log`”三证合一验证双标签页并发借出，既能确认后端做了二次状态校验，也能确保零误报。
+  - 边界测试既要结合数据库字段类型（`DECIMAL(20,2)`），也要具备国际化业务视野（避免把多币种大面额误报成缺陷）；
+  - “F12 + 查库 + `laravel.log`”三证合一验证双标签页并发借出零误报；吃透 **`LEFT JOIN` 的 `ON` vs `WHERE`**、**`AVG` 跳 `NULL`** 与 **SQL 逻辑执行顺序**，直接覆盖了面试高频 SQL 核心考点。
+
+### Day 4（2026-12-18）
+- **今日进度**：
+  - **基础任务**：完成 3 道 SQL 脱稿盲写与 Navicat 真库订正；完成 Python 第 1 课 2 道 JSON/字典/列表实操小题；在 WSL 终端实敲通过 Linux 后 2 组 9 个命令（网络排查 + 资源权限打包）。
+  - **项目任务**：调整用例工程模式为“人控高风险实测 + AI 格式化落盘”，生成首批 25 条高密度核心用例（`core-test-cases.csv`），并完成 7 项高风险挖雷实测（含水平/垂直越权 F12 `403`、`Pending` 资产 URL 强借 `302` 拦截、软删除资产编号复用与 `Restore` 冲突拦截、在借资产禁删、未来日期静默落库、`12.345` 小数四舍五入）。
+- **遇到的报错 / 卡点现象**：
+  - **SQL 脱稿 0/3 一次通过**：① 3 题全部把“未软删除”写反成 `deleted_at IS NOT NULL`；② 写 `COUNT(...)` + 普通列时缺乏写 `GROUP BY` 的条件反射意识，且第 2 题误写 `GROUP BY models`（表名）；③ 题 1 仍将 `assets.deleted_at` 放进 `WHERE` 导致 `LEFT JOIN` 退化，且 `COUNT` 误选 `department_id`；④ 题 2 `ON` 仍误连 `assets.id = models.id`；⑤ 题 3 子查询漏写 `NULL` 成残缺语法 `is not`。
+  - **测试执行混淆**：首轮测试越权时把 `/hardware/create`（垂直越权）当成水平越权，后补测 `/hardware/1` 与 `/hardware/1/edit`（`403`）才真正覆盖水平越权。
+- **排查过程（我用了什么命令/抓包/查库手段）**：
+  - 结合 `sql-error-notebook.md` 逐题定位根因并补充“无 `GROUP BY` 意识”与“软删除语义写反”标签，在 Navicat 真库跑通修正后的 3 条 SQL。
+  - 在 Snipe-IT 结合 Chrome F12 Network 状态码（`403` / `302`）与 Navicat 查 `assets` 表（`id=5` vs `id=7` 的 `deleted_at`、`assigned_to`、`purchase_date`、`purchase_cost`）完成三方核验。
+- **根本原因与解决方案**：
+  - 软删除 `deleted_at` 存的是“删除时间戳”，因此**未删除 = `IS NULL`**；写任何聚合查询前先强制自问“是否有每个/各，或 `SELECT` 同时有普通列与聚合函数”以触发 `GROUP BY`。
+  - 明确区分垂直越权（低权限访问高权限菜单/功能）与水平越权（同级/低权限篡改 ID 访问他人数据）。
+- **今日收获 / 避坑总结（1~2 句话）**：
+  - 软删除允许复用 `asset_tag` 后，必须追测 `Restore` 恢复旧记录的唯一性冲突——本轮实测证实 Snipe-IT 做了 `302` 友好拦截，不会触发 500 或双活重名。
+  - 把精力集中在状态机绕过、越权与数据一致性等高风险实测，由 AI 整理标准化 CSV，效率与质量显著优于手敲重复 CRUD 用例。
