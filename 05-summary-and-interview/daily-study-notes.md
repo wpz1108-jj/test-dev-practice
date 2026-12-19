@@ -133,3 +133,29 @@ resp = {
 - **啥都不加**：**数字**（`100`、`12.35`）、**`NULL`**、**普通英文表名/列名/关键字**。
 - **反引号 `` ` ``**：**中文别名、带空格的别名**，或与关键字冲突的字段名（如 `` AS `资产数量` ``）。
 - **双引号 `""`**：MySQL 日常查询**基本不用**（部分严格 SQL 模式下双引号表示标识符而非字符串，容易踩坑）。
+
+---
+
+## Day 5（2026-12-19）：测试向 Python 补底第 2 课——函数封装与异常处理
+
+### 1. 函数定义与调用（对比 C++ 速通）
+```python
+# 用 def 声明函数，无需写参数/返回值类型，靠缩进（4 空格）划分代码块，支持默认参数
+def check_asset_valid(asset, min_cost=0.0):
+    if asset.get("asset_tag") is None:
+        return False
+    cost = float(asset.get("purchase_cost", 0))
+    return cost >= min_cost
+```
+- **自动化测试用途**：把重复的接口校验、数据库查询、字段提取封装成工具函数，供多个 `pytest` 用例复用。
+
+### 2. `try / except` 异常处理（等价于 C++ `try / catch`）
+```python
+def parse_cost(raw_cost):
+    try:
+        return float(raw_cost)          # 尝试把字符串金额转为浮点数
+    except (ValueError, TypeError):     # 捕获格式非法（如 "abc"）或 None 报错
+        return None
+```
+- **自动化测试高频异常**：`KeyError`（字典缺键）、`TypeError`（对 `None` 做下标/类型转换）、`ValueError`（如 `float("abc")` 或非法 JSON）、`requests.exceptions.Timeout`（接口超时）。
+- **原则**：只捕获**预期可能发生的异常类型**，不要滥用裸 `except:` 掩盖真正的脚本 Bug。

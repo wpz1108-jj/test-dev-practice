@@ -1,11 +1,10 @@
-# 25 天 QA 实战进度追踪（最新：Day 4）
+# 25 天 QA 实战进度追踪（最新：Day 5，Phase 1 收官）
 
-- **今日完成（Day 4，12/18）**：
-  - **每日硬任务**：完成 3 道 SQL 脱稿盲写（批改订正后在 Navicat 真库跑通）；完成 Python 第 1 课 2 道 JSON/字典/列表实操小题。
-  - **Linux 20 命令通关**：在 WSL 终端练熟剩余 9 个命令（`ping`/`curl`/`telnet`/`netstat`/`df`/`free`/`chmod`/`tar`/`vim`），并补充归档至 `daily-study-notes.md`。
-  - **高密度核心用例与实测挖雷**：沉淀首批 **25 条**核心用例至 `02-test-cases/core-test-cases.csv`（采用“人控思维与实测 + AI 格式化落盘”提效模式）；完成 7 项高风险实测（`staff01` 垂直/水平越权均 F12 `403` 拦截、`Pending` 资产 URL 强借 `302` 拦截、在借资产 `ASSET-002` UI 置灰禁删、软删除编号复用后 `Restore` 冲突触发 `302` 唯一性拦截无 500/双活重名、未来采购日期 `2029-01-01` 静默落库、`12.345` 四舍五入为 `12.35`）。
+- **今日完成（Day 5，12/19）**：
+  - **每日硬任务**：完成 3 道 SQL 脱稿盲写与 Navicat 真库订正（完整归档新暴露的 `K10` 列表子查询与 `OR` 布尔陷阱）；完成 Python 第 2 课函数封装与 `try/except` 异常处理 6 组用例全通过，并追加至 `daily-study-notes.md`。
+  - **作战计划高强度升级**：按“去重复码字水分、全押面试硬核技能”重修 `PLAN.md`，写入 3 条【执行留意项 & 体感检查点】（负荷优先级与 Day 6/7/10/11 主动体感询问、轻度看 Laravel 源码 30 分钟指路防迷路、Locust 压测与 MySQL 行锁实验拆分）。
+  - **Phase 1 用例收口与高风险挖雷**：将 `02-test-cases/core-test-cases.csv` 扩充至 **52 条**（7 大风险模块零凑数），完成 4 项高风险实测，挖出 **2 个真缺陷候选**（`CANDIDATE-01`：编辑在借资产 `id=7` 硬改 `Pending` 成功制造 `deployable=0` 但 `assigned_to=3` 状态机矛盾 + 编辑页提示文案异常；`CANDIDATE-02`：搜索框 `%`/`_` 未做 `LIKE` 通配符转义直接返回 `13.6 kB` 全表）及 1 项 By Design 业务风控辨析（`activated=0` 仅控登录权限）。
 - **暴露薄弱点（重点攻坚）**：
-  - **SQL 脱稿 0/3 一次通过**：暴露 4 个关键问题——3 题均将“未软删除”写反成 `deleted_at IS NOT NULL`（应为 `IS NULL`）、**缺乏写 `GROUP BY` 的条件反射意识**（含误将表名 `models` 放进 `GROUP BY`）、`LEFT JOIN` 右表条件仍放进 `WHERE`（`K1`）、`ON` 误连 `id=id`（`S1`）与 `COUNT` 选错 `department_id`（`K7`）；好在 `K8`（单层 `WHERE`）和 `C1`（末尾多逗号）今天零失误，已升为 `🟡 观察中`。
-  - **Python 语法**：具备 C++ 编程基础，能看懂代码逻辑，后续按实战任务边用边熟。
-- **被测系统状态**：Snipe-IT v8.8.6（`localhost:8000`）+ MariaDB 11.8.10（`localhost:3307`）运行稳定；Web 端垂直/水平越权、状态机 URL 强借、软删除恢复唯一性冲突拦截均正常；未来采购日期无校验、禁用有在借资产员工不自动收回均归档为业务风险关注点；已记下 `Pending`（`id=8`）与在借资产强删留待 Day 6 用 Postman 测 API 绕过。
-- **Day 5 第一步任务（12/19）**：① **每日硬任务**：AI 读取 `sql-error-notebook.md` 定向出 2～3 题专攻 `deleted_at IS NULL` + `GROUP BY` 条件反射 + `K1`（`ON ... AND`）+ `S1`（`*_id`）+ Python 第 2 课（函数封装与异常处理）；② **补齐 Phase 1 收尾**：将 `core-test-cases.csv` 从 25 条扩展至 **50～60 条**（补齐跨模块联动、并发/重复点击、CSV 导入前置边界、账号状态权限等高价值点），并完成未测项实测与阶段 Git 提交。
+  - **SQL 脱稿 0/3 一次通过（第一优先级攻坚）**：`deleted_at IS NULL` 不再写反，且 `K8`/`C1` 已连续 2 天零失误（明日再稳即转绿灯）；但仍集中命中 `K1/K2`（`LEFT JOIN` 与 `ON ... AND`）、`S1`（`ON` 外键错连）、`S3`（缺 `GROUP BY` 条件反射）、`K10`（列表子查询外层未用外键 `status_id`、`WHERE name = 'A' OR 'B'` 布尔陷阱）、`S5`（求和误用 `COUNT`、`>=` 漏等号）及 `C5`（中文别名误套单引号应为反引号 `` ` ``）。
+- **被测系统状态**：Snipe-IT v8.8.6（`localhost:8000`）+ MariaDB 11.8.10（`localhost:3307`）运行稳定；已锁定 2 个 Phase 2 缺陷报告/源码核验种子（`TC-029` 在借改 `Pending`、`TC-034` 搜索通配符未转义）及 3 个 Postman 绕过前端置灰靶点（`DELETE /api/v1/users/{id}`、`POST /api/v1/hardware/8/checkout`、`DELETE /api/v1/models/{id}`）。
+- **Day 6 第一步任务（12/20，Phase 2 开启）**：① **每日硬任务**：SQL 脱稿 3 题（`K8`/`C1` 冲连续 3 天转绿灯 + 专盯 `K1/K2/S1/S3/K10/C5`）+ Python 日练（用 `requests` 带 Bearer Token 调本地 Snipe-IT 接口断言）+ 随堂八股（Cookie/Session/Token/JWT + `401/403`）；② **Postman 越权与绕过攻防（1 天打透）**；③ 🔔 **收尾主动执行 Day 6 体感负荷检查点**。
