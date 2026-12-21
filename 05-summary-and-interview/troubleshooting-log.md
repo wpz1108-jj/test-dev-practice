@@ -128,3 +128,22 @@
 - **今日收获 / 避坑总结（1~2 句话）**：
   - 区分“用例设计沉淀（52 条总库）”与“分阶段实测执行”后，Phase 1 既保质收官又挖出 2 个极具含金量的真缺陷候选（状态机矛盾 + `LIKE` 通配符未转义）。
   - 测特殊字符搜索时，不仅要看报不报 `500`，更要对比空搜索与 `%`/`_` 的响应包体大小，才能揪出静默漏出全表的通配符转义漏洞。
+
+### Day 6～Day 7（2026-12-20 ～ 2026-12-21）
+- **今日进度**：
+  - **基础任务**：完成 Day 6、Day 7 共 6 道 SQL 脱稿盲写（Day 6 `K8`/`C1` 连续 3 天零失误转 `🟢`；Day 7 首次实现 **1/3 一次全对**）；完成 Python `requests` 3 场景接口断言跑通；整理 Cookie/Session/Token/JWT 随堂八股速查表。
+  - **项目任务**：完成 Snipe-IT Personal Access Token 申请、Postman `401`/`403` 鉴权越权实测、5 大绕过前端置灰核心 API 靶点实测与查库核验（落盘 `boundary-and-auth-checklist.md`）；完成 Postman 环境变量脱敏模板与 **Newman CLI 跑批（5 请求 / 10 断言 / 0 失败，`670ms`）**并归档至 `03-api-and-ai-tests/postman/`。
+- **遇到的报错 / 卡点现象**：
+  - **Snipe-IT API 3 类报错结构不统一**：① 无 Token/伪造 Token 返回 `401`，但响应体是本地化 `{"error": "未授权或无访问权限。"}` 而非 Laravel 默认 `{"message": "Unauthenticated."}`；② 普通员工越权返回标准 `403` + `{"message": "This action is unauthorized."}`；③ 靶点 1/2/4 业务校验拦截全部返回 **HTTP `200 OK` 假象** + `{"status": "error", "messages": ...}`（且靶点 1 `messages` 为对象 `assigned_assets` 数组，靶点 2/4 为字符串）。
+  - **Token 手改还原短暂误报 `401` & 导出文件误覆盖**：Postman 手改还原 Token 时因隐藏/易混字符短暂 `401`（重新完整粘贴恢复）；导出集合时误把 JSON 存进了 `postman/README.md`（收尾已重写修正）。
+  - **靶点 3 正反向校验不对称 & 20 年期 Token 风控**：`DELETE /api/v1/hardware/3` 直接放行软删除在借资产（虽自动清空 `assigned_to` 并记 `checkin from` + `delete` 双日志，但与靶点 1 强拦删员工不对称，且 `status_id` 仍停在 `2`）；普通员工 `staff01` 默认可登录 `/account/api` 自签 **20 年有效期**个人令牌。
+  - **Day 7 体感负荷与 Python 断层暴露**：Day 7 累计耗时约 4 小时负荷偏重；Python `requests` 实敲因不熟 `dict`/`list` 与 HTTP 请求对象，白纸盲写跨度过大导致仅看懂 60%～70%（场景 2/3 由 AI 一键生成）。
+- **排查过程（我用了什么命令/抓包/查库手段）**：
+  - 每次发写/删 API 前后均在 Navicat 查 `assets`/`users`/`models`/`status_labels` 对比 `deleted_at`、`assigned_to`、`status_id` 变化，并核对后台操作日志与 `GET /api/v1/hardware` 总数（`6→5`）。
+  - 用 `newman run ... -e ... --env-var "admin_token=..."` 验证脱敏模板零密钥泄露且 10/10 断言全过。
+- **根本原因与解决方案**：
+  - 针对 Snipe-IT 3 类响应差异，在 `boundary-and-auth-checklist.md` 与 Newman 脚本中分层断言（绝不只看 HTTP `200`）；Postman 敏感变量统一用 `Initial Value` 留空 + `--env-var` 动态注入。
+  - 针对 Python 60%～70% 理解断层，从 Day 8 起切换为**“三步爬坡法”（带注释骨架 → 人工填空/照样改写 → 口述复盘）**，并把原 Day 7 的 `laravel.log` 解析与源码白盒顺延至 Day 8，避免重脑力撞车。
+- **今日收获 / 避坑总结（1~2 句话）**：
+  - 接口自动化测试绝不能只断言 HTTP `200`，必须按真实业务协议拆解 `status`/`messages` 并结合数据库与操作日志交叉验证。
+  - 借用 AI 写 Postman JS 断言脚本并盯紧业务校验逻辑是高效工程做法，但核心 Python `dict` 与 `requests` 必须靠“填空/照改”补足到 90%+ 理解度，不能被“看懂 AI 代码”的错觉带进 `pytest` 阶段。

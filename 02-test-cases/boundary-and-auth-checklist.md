@@ -1,6 +1,6 @@
 # 边界值与权限越界核查清单
 
-> **更新进度**：Phase 1（Day 3～Day 5）已完成核心字段边界、软删除复用与恢复冲突、未来日期、小数精度、XSS、垂直/水平越权（403 实证）、无物理外键删型号 UI 拦截、禁用员工借出、**在借资产改 `Pending` 状态矛盾**、**搜索框 `LIKE` 通配符 `%`/`_` 未转义**及双标签页并发借出实测。
+> **更新进度**：Phase 1（Day 3～Day 5）已完成 Web 端边界、软删除恢复、XSS、垂直/水平越权与并发实测；**Phase 2 Day 6（12/20～12/21）**已完成 Postman Bearer Token 鉴权（`401`）、普通员工 API 垂直越权（`403`）及 **5 大绕过前端置灰核心 API 靶点实测与查库核验**。
 
 ## 1. 关键字段边界值清单（已实测）
 | 模块 | 字段名 | 业务约束 / 数据库字段类型 | 最小边界实测 | 最大边界实测 | 特殊字符 / 空格 / 异常输入结论 |
@@ -17,14 +17,20 @@
 | 创建资产页 `/hardware/create` | 允许 | 无菜单入口；直连 URL 返回 **HTTP `403 Forbidden`**（Day 4 F12 实证） | 待第 2 周接口测试补充 |
 | 用户管理页 `/users` | 允许 | 无菜单入口；直连 URL 返回 **HTTP `403 Forbidden`**（Day 4 F12 实证） | 待第 2 周接口测试补充 |
 | 他人资产 `/hardware/1` 与 `/hardware/1/edit` | 允许 | 直连 URL 均返回 **HTTP `403 Forbidden`**，未泄露资产详情或编辑框（Day 4 实证） | 待第 2 周测 API 水平越权 |
-| `Pending` 资产强借 `/hardware/8/checkout` | 列表按钮置灰；直连 URL 返回 `302` 提示 `That asset is not available for checkout!` | 无权限 | 记 `id=8`，Day 6 用 Postman 测直调 API 绕过 |
-| 已借出资产删除（`ASSET-002`） | 列表删除按钮置灰（`This item cannot be deleted`），DB 无脏数据 | 无权限 | Day 6 用 Postman 测绕过前端直调 `DELETE` API |
-| 禁用/删除名下有未归还资产的员工 | 允许禁用（资产不自动收回）；禁止删除（按钮置灰） | 无入口 | **Day 5 反向追测（`TC-026`）**：向已禁用员工 `disabled01`（`id=3`）借出新资产 `id=7` 仍直接成功（`activated=0` 仅控制登录权限属 By Design，但缺离职禁借预警）；Day 6 用 Postman 测强删员工 API |
-| 删除有关联资产的型号（Models） | 删除按钮置灰（`This item cannot be deleted`），点击无 F12 请求，`models.deleted_at` 为 `NULL` | 无权限 | Day 6 用 Postman 测直调 `DELETE /api/v1/models/{id}` 验证无物理外键下的后端拦截 |
+| `Pending` 资产强借 `/hardware/8/checkout` | 列表按钮置灰；直连 URL 返回 `302` 提示 `That asset is not available for checkout!` | 无权限 | **Day 6 靶点 2（拦截成功）**：`POST /api/v1/hardware/8/checkout` 返回 **HTTP `200 OK` 假象** + JSON `status: "error"`（`That asset is not available for checkout!`，`payload.asset: "ASSET-PENDING-01"`）；查库 `id=8` 仍为 `status_id=1`、`assigned_to=NULL`、`deleted_at=NULL`。*(顺带核出库内 `id=4`/`id=7` 为 `status_id=1` 却已挂借用人，印证 `CANDIDATE-01` 状态机绕过路径)* |
+| 已借出资产删除（`ASSET-002`） | 列表删除按钮置灰（`This item cannot be deleted`），DB 无脏数据 | 无权限 | **Day 6 靶点 3（放行软删·正反向校验不对称）**：`DELETE /api/v1/hardware/3` 返回 HTTP `200 OK` + JSON `status: "success"`（`The asset was deleted successfully.`）；查库 `id=3` 写入 `deleted_at`、`assigned_to` 自动清空为 `NULL`、`status_id` 仍停在 `2`；`GET /api/v1/hardware` 总数 `6→5`；操作日志补记 `checkin from` + `delete` 双记录。结论：无静默丢账/脏关联，但与靶点 1 拦截策略不对称（需结合需求确认是否允许跳过手动归还直接删资产，且恢复时需留意 `status_id=2` 状态） |
+| 禁用/删除名下有未归还资产的员工 | 允许禁用（资产不自动收回）；禁止删除（按钮置灰） | 无入口 | **Day 5（`TC-026`）**：向禁用员工 `disabled01`（`id=3`）借出资产 `id=7` 成功（By Design 缺离职禁借预警）；**Day 6 靶点 1（拦截成功）**：`DELETE /api/v1/users/2`（`staff01`）返回 **HTTP `200 OK` 假象** + JSON `status: "error"`（`This user still has 2 assets assigned. Please check their assets in first.`）；查库 `users.id=2` `deleted_at=NULL` 未被软删（待补核 `assets` 结果页 2 台在借记录未解绑） |
+| 删除有关联资产的型号（Models） | 删除按钮置灰（`This item cannot be deleted`），点击无 F12 请求，`models.deleted_at` 为 `NULL` | 无权限 | **Day 6 靶点 4（拦截成功）**：`DELETE /api/v1/models/2`（库内关联 6 行含 3 活跃/3 已软删）返回 **HTTP `200 OK` 假象** + JSON `status: "error"`（`This model is currently associated with one or more assets and cannot be deleted...`）；查库 `models.id=2` `deleted_at=NULL`，无孤儿引用。*(报错仅写 `one or more assets` 未含具体台数，待白盒确认是否计入已软删资产)* |
+| **API 鉴权与低权限垂直越权** | 管理员 Token 调 `GET /api/v1/hardware?limit=5` 返回 `200 OK`（`total` 与 `rows` 正常） | **Day 6 靶点 5（拦截成功 + 风控观察）**：普通员工 `staff01` 可登录 `/account/api` 自签个人 Token（**默认有效期 20 年，记为安全风控观察项**）；携其 Token 调 `DELETE /api/v1/hardware/8` 返回标准 **HTTP `403 Forbidden`** + `{"message": "This action is unauthorized."}`（待补查 `id=8` 未删并撤销测试 Token） | **Day 6 `401` 实测**：携 `Accept: application/json` 测 `No Auth` 与篡改 Token 末位字符，均返回标准 **HTTP `401 Unauthorized`** + 本地化 `{"error": "未授权或无访问权限。"}`，无 `302` 重定向或数据泄露 |
 | **在借资产硬改 `Pending` 状态（`TC-029`）** | 编辑在借资产 `id=7`（`assigned_to=3`）改状态为 `Pending`（`id=1, deployable=0`）**直接保存成功且未清空借出人**，编辑页下方提示文案亦异常；DB 出现 `deployable=0` 但 `assigned_to=3` 的**状态机数据矛盾** | 无权限 | **高价值候选缺陷（`CANDIDATE-01`）**：Phase 2 重点查 Laravel `AssetsController@update` 源码并在 GitHub Issues 查重 |
+
+### 2.1 Snipe-IT API 错误响应结构实测备忘（后续 Newman / `pytest` 断言基准）
+- **未认证 / 伪造 Token**：HTTP `401 Unauthorized` → `{"error": "未授权或无访问权限。"}`（本地化字段为 `error`，非 Laravel 默认 `message`）
+- **低权限垂直越权**：HTTP `403 Forbidden` → `{"message": "This action is unauthorized."}`（字段为 `message`）
+- **业务规则拦截（靶点 1/2/4）**：**HTTP `200 OK` 假象** → `{"status": "error", "messages": "...", "payload": ...}`（自动化脚本**严禁仅断言 HTTP 200**，必须联动断言 `status` / `messages` 与数据库落库结果）
 
 ## 3. 异常 / 并发专项核查清单
 - [x] **双标签页并发抢占借出（已实测）**：同一台 `Ready to Deploy` 资产（`ASSET-003`）开双标签页均进入 Checkout 页；标签页 1 提交成功后，未刷新标签页 2 提交给另一人 → F12 返回 `302` 跳转 `/hardware`（`200`）并红字提示 `That asset is not available for checkout!`；Navicat 核对 `assets` 仅归属首人、`action_logs` 仅 1 条借出记录、`laravel.log` 无报错。
 - [ ] 表单连续快速点击 / 接口幂等性重放（第 2 周实测）
 - [ ] F12 Network 模拟 `Slow 3G` / `Offline` 提交恢复表现（第 2 周实测）
-- [ ] Bearer Token 过期 / 篡改与水平越权测试（第 2 周实测）
+- [ ] Bearer Token 过期 / 篡改与越权测试：已完成 `No Auth` / 篡改 Token（`401`）与普通员工垂直越权（`403`）；剩余 API 水平越权（如 `staff01` Token 调他人资产 `GET /api/v1/hardware/{id}`）待补测

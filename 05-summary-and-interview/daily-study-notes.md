@@ -159,3 +159,41 @@ def parse_cost(raw_cost):
 ```
 - **自动化测试高频异常**：`KeyError`（字典缺键）、`TypeError`（对 `None` 做下标/类型转换）、`ValueError`（如 `float("abc")` 或非法 JSON）、`requests.exceptions.Timeout`（接口超时）。
 - **原则**：只捕获**预期可能发生的异常类型**，不要滥用裸 `except:` 掩盖真正的脚本 Bug。
+
+---
+
+## Day 6～Day 7（2026-12-20 ～ 2026-12-21）：API 鉴权机制（八股）+ `requests` 基础 + Postman/Newman 工程化
+
+### 1. 随堂八股：Cookie vs Session vs Token vs JWT（高频必背）
+| 机制 | 存在哪 / 怎么传 | 服务端是否有状态 | 实测关联与核心特点 |
+| :--- | :--- | :--- | :--- |
+| **Cookie** | 存在浏览器本地；**同源请求自动携带** | 仅客户端载体 | Day 2 同浏览器多标签页共享 Cookie 导致“假越权”，需用无痕窗口隔离 |
+| **Session** | 存在服务端内存 / Redis / DB；浏览器只存 `session_id` Cookie | **有状态**（踢下线容易，集群需共享 Redis） | Snipe-IT Web 端登录态管理；未登录常 `302` 重定向至登录页 |
+| **Token（随机串）** | 客户端主动放请求头 `Authorization: Bearer <token>` | **有状态**（服务端查库/缓存校验） | 删除/吊销记录即可立刻失效 |
+| **JWT**（`Header.Payload.Signature`） | 客户端主动放 `Authorization: Bearer <jwt>` | **无状态**（靠服务端密钥验签名 + `exp` 过期时间；Passport/Sanctum 常叠加 DB 吊销表） | Day 6/7 Snipe-IT API；`Payload` 只是 **Base64Url 编码（非加密）**，不可放敏感明文；防篡改靠 `Signature`（改错 1 字符即 `401`） |
+
+- **JWT 主动失效 3 招（面试高频追问）**：① 服务端 Redis 维护失效黑名单（存 `jti` 至过期自动清除）；② 缩短 `Access Token` 有效期（15～30 min）+ `Refresh Token` 续期；③ 签发绑定密码哈希/版本号，改密码后旧 Token 全部作废。
+- **鉴权测试核心点**：无 Token / 伪造篡改 / 过期 / 退出或改密后重放旧 Token（验 `401`）；低权限 Token 调高权限接口（垂直越权 `403`）；同级 Token 改 ID 查他人资源（水平越权 `403`）；检查默认有效期是否过长（如 Snipe-IT 普通员工默认 20 年有效期风险）。
+
+### 2. Snipe-IT API 错误结构与 Postman/Newman 脱敏规范
+- **3 类响应结构必须分开断言**：
+  1. 未认证 / 篡改 Token：HTTP `401` + `{"error": "未授权或无访问权限。"}`（须带 `Accept: application/json`，否则 Laravel 返回 `302` 登录页）；
+  2. 低权限垂直越权：HTTP `403` + `{"message": "This action is unauthorized."}`；
+  3. 业务规则拦截：**HTTP `200 OK` 假象** + `{"status": "error", "messages": ...}`（严禁只断言 HTTP `200`）。
+- **脱敏铁律**：Postman 环境变量敏感项（`admin_token`）的 `Initial Value` 留空再导出模板，Newman 跑批时通过 `--env-var "admin_token=..."` 动态注入。
+
+### 3. Python `requests` 接口断言最小模板
+```python
+import os
+import requests
+
+token = os.getenv("SNIPEIT_TOKEN")  # 从环境变量读密钥，防明文提交 Git
+headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
+
+# GET 查询参数用 params=，POST JSON 体用 json=，务必带 timeout
+resp = requests.get("http://localhost:8000/api/v1/hardware", headers=headers, params={"limit": 5}, timeout=5)
+data = resp.json()  # 反序列化为 Python dict
+
+assert resp.status_code == 200
+assert "total" in data and isinstance(data["rows"], list)
+```

@@ -10,16 +10,16 @@
 ### 🧠 类型 1：概念 / 原理盲区（根本不懂或理解有偏差 → 需先讲透原理 + 专题验证）
 | 编号 | 核心知识点 | 曾犯典型错误 | 底层原理 / 正确理解 | 当前状态 |
 | :--- | :--- | :--- | :--- | :---: |
-| K1 | **`LEFT JOIN` 的 `ON` vs `WHERE`** | 把右表过滤条件放 `WHERE`，或不知道 `ON` 后能接 `AND` | `ON ... AND` 在拼接前滤右表（保住左表全量）；`WHERE` 在拼接后滤整表，会把右表为 `NULL` 的行干掉使 `LEFT JOIN` 退化成 `INNER JOIN`（反查缺失 `WHERE 右表.id IS NULL` 除外） | 🔴 待专项验收 |
-| K2 | **`LEFT JOIN` vs `INNER JOIN` 适用边界** | 不确定该用哪种连接，或混写成 `LEFT INNER JOIN` | 只问一句：左表没匹配上的行还要不要？要保留（含未/所有/即使…也保留）→ `LEFT JOIN`；只要交集 → `INNER JOIN` | 🔴 待专项验收 |
+| K1 | **`LEFT JOIN` 的 `ON` vs `WHERE`** | 把右表过滤条件放 `WHERE`，或不知道 `ON` 后能接 `AND` | `ON ... AND` 在拼接前滤右表（保住左表全量）；`WHERE` 在拼接后滤整表，会把右表为 `NULL` 的行干掉使 `LEFT JOIN` 退化成 `INNER JOIN`（反查缺失 `WHERE 右表.id IS NULL` 除外） | 🟡 观察中（连续1天零失误） |
+| K2 | **`LEFT JOIN` vs `INNER JOIN` 适用边界** | 不确定该用哪种连接，或混写成 `LEFT INNER JOIN` | 只问一句：左表没匹配上的行还要不要？要保留（含未/所有/即使…也保留）→ `LEFT JOIN`；只要交集 → `INNER JOIN` | 🟡 观察中（连续2天零失误） |
 | K3 | **`AVG()` 跳过 `NULL` 的分母机制** | 误以为 `AVG()` 把 `NULL` 当 0 计入分母 | `AVG(col)` 默认跳过 `NULL`（分母只算非空行数）；若需空值按 0 摊入，必须写 `AVG(IFNULL(col, 0))` | 🟡 已懂待实战 |
 | K4 | **SQL 逻辑执行顺序** | 误以为从右往左执行；在 `WHERE` 误用 `SELECT` 别名 | 执行顺序：`FROM / JOIN ... ON` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`；写复杂 SQL 应先定 `FROM/JOIN/WHERE` 最后填 `SELECT` | 🟡 已懂待实战 |
 | K5 | **逻辑外键 vs 物理外键** | Navicat「外键」页签为空就找不到表关联关系 | Snipe-IT 靠代码维护逻辑外键；去「设计表 → 索引」找 `*_id` / `assigned_to` 连对方主表 `id` | 🟢 已打通 |
 | K6 | **分组压扁原理与 `HAVING` 定位** | 分组后仍写 `SELECT *` 或带明细列 `id`；无分组却乱写 `HAVING` | `GROUP BY` 把多行压扁成 1 行，明细列失效，`SELECT` 只能写分组列 + 聚合函数；没分组绝不写 `HAVING` | 🔴 待清零 |
 | K7 | **`COUNT(*)` vs `COUNT(可空列)`** | 统计已领用数用 `COUNT(name)`；左连接统计每人数用 `COUNT(*)` / `COUNT(id)` / `COUNT(department_id)` | `COUNT(*)` 数总行数（左连接未匹配行也会被算成 1）；统计非空/右表真实数量必须用 `COUNT(右表.id)` 或 `COUNT(可空列)` | 🔴 待清零 |
-| K8 | **单层 `WHERE` 唯一性与子查询隔离** | 同层连写两个 `WHERE`；子查询内引用外层 `AS` 别名 | 同层只能写 **1 个 `WHERE`**，多条件用 `AND`；子查询是独立范围，不认识外层别名 | 🟡 观察中（连续2天零失误） |
+| K8 | **单层 `WHERE` 唯一性与子查询隔离** | 同层连写两个 `WHERE`；子查询内引用外层 `AS` 别名 | 同层只能写 **1 个 `WHERE`**，多条件用 `AND`；子查询是独立范围，不认识外层别名 | 🟢 已通关（连续3天零失误） |
 | K9 | **基础语法概念（`FROM`、`*`、`IN`、判空、`AS` 位置）** | `FROM` 写列名、`name *` 混写、`IN ('A' or 'B')`、`= null`、`HAVING` 里写 `AS` | `FROM` 只跟表名；`*` 与列名二选一；`IN` 用逗号；判空只用 `IS [NOT] NULL`；`AS` 只在 `SELECT` 定义 | 🟢 基本通关 |
-| K10 | **列表子查询外键匹配与 `OR` 布尔陷阱** | 外层 `FROM assets` 却写 `WHERE status_labels.name IN (...)`（报 `1054`）；`WHERE name = 'A' OR 'B'` | 外层未 `JOIN` 目标表时只能用本表外键匹配子查询主键：`WHERE status_id IN (SELECT id FROM status_labels ...)`；多值匹配必须用 `IN ('A', 'B')` 或 `name = 'A' OR name = 'B'`（裸写 `OR 'B'` 会把 `'B'` 当成布尔值 `0` 导致匹配失效） | 🔴 待专项验收 |
+| K10 | **列表子查询骨架、单列约束与多值 `IN`** | `FROM assets IN id (...)`；子查询返回 2 列（报 `Operand should contain 1 column(s)`）；`WHERE name = ('A' 'B')` 漏 `IN`/逗号或裸写 `OR 'B'`；`AND/OR` 混用不加括号 | 标准骨架：`FROM 子表 WHERE 子表.外键 IN (SELECT 主表.id FROM 主表 WHERE ...)`；① `IN` 必须写在 `WHERE` 里；② 括号内**只能 `SELECT` 1 列**；③ 多值用 `IN ('A', 'B')` 且必须英文逗号隔开（相邻字符串在 MySQL 会隐式拼接） | 🔴 待专项验收 |
 
 ---
 
@@ -28,8 +28,8 @@
 | :--- | :--- | :--- | :--- | :---: |
 | S1 | **`ON` 错连两张表的 `id` 或无关字段** | `assets.id = models.id`、`assets.id = status_labels.id`、`users.id = assets.purchase_cost` | 写 `ON` 前先看清主表里的外键名：`assets.model_id = models.id`、`assets.status_id = status_labels.id`、`users.id = assets.assigned_to` | 🔴 待清零 |
 | S2 | **`LEFT JOIN` 主表方向选反** | 要求保留所有员工/资产时，把另一张表放了 `FROM` 左边 | 保留谁的全量，谁就放 `FROM` 左边 | 🔴 待清零 |
-| S3 | **缺乏写 `GROUP BY` 的意识（见“每个/各”或聚合列混写时漏写）** | 写了 `COUNT(...)` + 普通列却没有写 `GROUP BY` 的条件反射 | 动笔前先自问：**有没有“每个/各”？`SELECT` 里是不是同时有普通列和聚合函数？** 有就立刻写出 `GROUP BY 列名` | 🔴 待清零 |
-| S4 | **软删除条件写反及子查询内外层漏同步** | 将“未软删除”误写为 `deleted_at IS NOT NULL`；子查询加了过滤外层漏加 | 牢记：**`deleted_at IS NULL` 才是未删除**（删除时间为空）；主查询与子查询各自独立核对过滤范围 | 🔴 待清零 |
+| S3 | **缺乏写 `GROUP BY` 的意识（见“每个/各”或聚合列混写时漏写）** | 写了 `COUNT(...)` + 普通列却没有写 `GROUP BY` 的条件反射 | 动笔前先自问：**有没有“每个/各”？`SELECT` 里是不是同时有普通列和聚合函数？** 有就立刻写出 `GROUP BY 主键, 展示列`（带主键防同名合并） | 🟡 观察中（连续2天零失误） |
+| S4 | **软删除条件写反及子查询内外层漏同步** | 将“未软删除”误写为 `deleted_at IS NOT NULL`；子查询加了过滤外层漏加 | 牢记：**`deleted_at IS NULL` 才是未删除**（删除时间为空）；主查询与子查询各自独立核对过滤范围 | 🟡 观察中（连续1天零失误） |
 | S5 | **业务字段、聚合函数与边界审错** | 用 `status_id` 误代 `assigned_to`、求总金额误用 `COUNT`、“大于等于”写成 `>`、“排除”写成 `=`、漏写 `LIMIT` | 动笔前划掉题干关键字：总和(`SUM`) / 计数(`COUNT`) / 排除(`!=`) / 大于等于(`>=`) / 严格大于(`>`) / 前 N 名(`LIMIT N`) | 🔴 待清零 |
 
 ---
@@ -37,11 +37,11 @@
 ### ⚡ 类型 3：粗心 / 手生失误（懂原理，脱离自动补全后手滑 → 需交卷前 10 秒自检）
 | 编号 | 粗心模式 | 典型错例 | 10 秒防错自检项 | 当前状态 |
 | :--- | :--- | :--- | :--- | :---: |
-| C1 | **`SELECT` 最后一个字段后多逗号** | `select asset_tag, name, purchase_cost, from assets` | 交卷前专盯 `FROM` 前面紧挨着的字符是不是多了 `,` | 🟡 观察中（连续2天零失误） |
-| C2 | **关键词 / 表名 / 列名拼写与空格** | `form`、`selsect`、`limt`、`VAG`、`ona.`、`ssets`、`asset.`、`moders`、`b.usersname` | 逐词快扫 `SELECT / FROM / WHERE / GROUP BY / ORDER BY / LIMIT / AVG` 与真实表名 | 🔴 待清零 |
+| C1 | **`SELECT` 最后一个字段后多逗号** | `select asset_tag, name, purchase_cost, from assets` | 交卷前专盯 `FROM` 前面紧挨着的字符是不是多了 `,` | 🟢 已通关（连续3天零失误） |
+| C2 | **关键词 / 表名 / 列名拼写与空格** | `form`、`selsect`、`limt`、`VAG`、`ona.`、`ssets`、`asset.`、`moders`、`b.usersname` | 逐词快扫 `SELECT / FROM / WHERE / GROUP BY / ORDER BY / LIMIT / AVG` 与真实表名 | 🟡 观察中（连续1天零失误） |
 | C3 | **别名与原表名混用/叠加（`1054`）** | `a.assets.deleted_at`、起了别名 `a` 后又写 `assets.` | 整句二选一：要么全用别名，要么全用原表名 | 🟡 观察中 |
-| C4 | **多表漏写表前缀（`1052`）或漏写 `LEFT JOIN`** | `ON assigned_to = id`、连写两个 `ON` | 多表一律 `表名.列名`；每增一表必完整写 `JOIN ... ON ...` | 🔴 待清零 |
-| C5 | **引号使用不清（单引号/反引号/双引号/不加）与中英文标点混用** | 中文逗号 `，`、中文括号 `（）`、文字 `R&D` 漏引号、列名误加引号、分不清 `''`/`""`/反引号/不加 | **MySQL 引号铁律**：① 查内容（**文字、日期**）套英文单引号 `''`（如 `'Pending'`、`'2029-01-01'`）；② **数字、`NULL`、普通表名/字段名**啥都不加；③ **中文或带空格的别名**套反引号 `` ` ``（如 `` AS `资产数量` ``）；④ **双引号 `""` 基本不用**；全英文半角符号 | 🔴 待清零 |
+| C4 | **多表漏写表前缀（`1052`）或漏写 `LEFT JOIN`** | `ON assigned_to = id`、连写两个 `ON` | 多表一律 `表名.列名`；每增一表必完整写 `JOIN ... ON ...` | 🟡 观察中（连续1天零失误） |
+| C5 | **引号使用不清（单引号/反引号/双引号/不加）与中英文标点混用** | 中文逗号 `，`、中文括号 `（）`、文字 `R&D` 漏引号、列名误加引号、分不清 `''`/`""`/反引号/不加 | **MySQL 引号铁律**：① 查内容（**文字、日期**）套英文单引号 `''`（如 `'Pending'`、`'2029-01-01'`）；② **数字、`NULL`、普通表名/字段名**啥都不加；③ **中文或带空格的别名**套反引号 `` ` ``（如 `` AS `资产数量` ``）；④ **双引号 `""` 基本不用**；全英文半角符号 | 🟡 观察中（连续2天零失误） |
 
 ---
 
@@ -105,6 +105,41 @@
 - **状态升级（🔴→🟡→🟢）与明日出题策略**：
   - `K8`（单层 `WHERE`）、`C1`（末尾零多逗号）**连续 2 天零失误**，明日再零失误即转 `🟢 已通关`；
   - 明日（Day 6）继续专攻：**`S1`（先查表确认外键名再写 `ON`）+ `K1/K2`（`LEFT JOIN` 配 `ON ... AND`）+ `S3`（写聚合必写 `GROUP BY`）+ 列表子查询 `WHERE 外键 IN (SELECT id ...)` + `C5`（中文别名反引号）**。
+
+### Day 6（2026-12-20）｜主题：Day 6 脱稿盲写 3 题（K8/C1 冲绿灯 + K1/K10/S1/S4/S5 专项验收）
+- **今日脱稿题表现**：0 / 3 一次通过（已自主复盘定位全部错因并完成真库订正）
+- **🧠 概念盲区命中**：
+  - **K1**：题 1 将左表条件（`models.deleted_at IS NULL`）放进 `ON`、右表条件（`assets.deleted_at IS NULL`）放进 `WHERE`，**正好放反**（左表删不掉、曾有已删资产的型号在 `WHERE` 阶段被整行误杀）；
+  - **K6**：题 2 漏写 `HAVING` 聚合筛选（总采购额 `>= 5000`）；`GROUP BY` 仅按 `users.username` 未带 `users.id`（存在同名合并隐患）；
+  - **K10**：题 3 再次命中外键错连（`assets.id IN (SELECT status_labels.id ...)`，应为 `assets.status_id`）、裸写 `OR 'Pending'` 布尔陷阱，且新暴露 **`AND` 优先级高于 `OR` 未加括号**（导致 `deleted_at IS NULL` 只约束后半段）。
+- **🧩 审题偏差命中**：
+  - **S1**：题 3 外层误用 `assets.id` 对齐 `status_labels.id`；
+  - **S4**：题 3 外层主查询漏写 `assets.deleted_at IS NULL`（未与子查询同步）；
+  - **S5**：题 2 漏“总采购金额 `>= 5000`”条件；题 3 漏 `purchase_cost IS NOT NULL`（MySQL 升序 `ASC` 时 `NULL` 排最前，会直接挤占 `LIMIT 3`）。
+- **⚡ 粗心手生命中**：
+  - **C2**：题 2 `ssigned_to` 漏写字母 `a`；题 3 `assets .id` 点号前多空格；
+  - **C4**：题 2 聚合列 `purchase_cost`、`ssigned_to` 漏表前缀；
+  - *(规范优化项：题 1、题 2 `ORDER BY` 重复写聚合表达式未复用别名；题 2 `INNER JOIN` 后多写冗余条件 `assets.assigned_to IS NOT NULL`。)*
+- **状态升级（🔴→🟡→🟢）与明日出题策略**：
+  - **`K8`（单层 `WHERE`）、`C1`（末尾零多逗号）连续 3 天零失误，正式升级 `🟢 已通关`**；
+  - `K2`（`LEFT`/`INNER` 选择）、`S3`（`GROUP BY` 意识）、`C5`（引号/反引号）今日未犯，升为 `🟡 观察中（连续1天零失误）`；
+  - 明日（Day 7）继续锁定红灯核心：**`K1`（记死口诀：左表放 `WHERE`，右表放 `ON ... AND`）+ `K10`（列表子查询 `WHERE 外键 IN (...)` + `IN` 替代 `OR`）+ `S4/S5`（内外层软删除同步 + `HAVING` + `IS NOT NULL` 防 `ASC` 顶置空值）+ `C2/C4`（拼写与表前缀）**。
+
+### Day 7（2026-12-21）｜主题：Day 7 脱稿盲写 3 题（首破 1/3 一次全对，列表子查询骨架定向攻坚）
+- **今日脱稿题表现**：**1 / 3 一次通过**（题 2 `INNER JOIN` + `GROUP BY 主键` + `HAVING` + 表前缀 + 别名排序一次全对；题 1 仅错 1 处 `COUNT(*)`）
+- **🧠 概念盲区命中**：
+  - **K7**：题 1 `LEFT JOIN` 计数回潮写成 `COUNT(*)`（将 0 台资产状态误计为 1），应为 `COUNT(assets.id)`；
+  - **K10**：题 3 列表子查询骨架混乱——① `IN` 误写进 `FROM`（`from assets in id (...)`，应在 `WHERE assets.model_id IN (...)`）；② 子查询返回了 2 列（`models.id, models.name` 触发 `Operand should contain 1 column(s)`），单列 `IN` 只能返 1 列；③ 多值误写 `= ('ThinkPad X1' 'MacBook Pro')`（漏 `IN` 且漏逗号，MySQL 会把相邻字符串隐式拼接）；
+  - **K6**：题 3 无 `GROUP BY` 却误用 `HAVING purchase_cost > 0`（行级过滤应放 `WHERE`）。
+- **🧩 审题偏差命中**：
+  - **S1**：题 3 外层子查询关联仍错用 `id` 而非外键 `assets.model_id`；
+  - **S5**：题 3“采购金额不为空”误写为 `purchase_cost > 0`（应为 `IS NOT NULL`，`> 0` 会误删 0 元资产）。
+- **⚡ 粗心手生命中**：
+  - 今日 `C1`/`C2`/`C4`/`C5` 均未命中（题 3 漏逗号属 `IN` 语法结构错误，归入 `K10`）。
+- **状态升级（🔴→🟡→🟢）与明日出题策略**：
+  - `K2`、`S3`、`C5` 推进至 **`🟡 观察中（连续2天零失误）`**（明日再稳即转 `🟢`）；
+  - `K1`（左 `WHERE` 右 `ON`）、`S4`（软删除同步）、`C2`（拼写）、`C4`（表前缀）今日零失误，升为 `🟡 观察中（连续1天零失误）`；
+  - 明日（Day 8）专攻剩余 4 个红灯：**`K7`（`LEFT JOIN` 必用 `COUNT(右表.id)`）+ `K10/S1`（列表子查询标准骨架 `WHERE 子表.外键 IN (SELECT id ...)` + 单列返回 + `IN ('A', 'B')`）+ `K6`（无分组绝不写 `HAVING`）+ `S5`（判空必用 `IS NOT NULL`）**。
 
 ---
 

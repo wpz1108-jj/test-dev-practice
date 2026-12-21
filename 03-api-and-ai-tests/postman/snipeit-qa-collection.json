@@ -1,0 +1,365 @@
+{
+  "info": {
+    "_postman_id": "97877387-2624-411a-ad49-46d7d7f4c970",
+    "name": "Snipe-IT-QA",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "48765315",
+    "_collection_link": "https://go.postman.co/collection/48765315-97877387-2624-411a-ad49-46d7d7f4c970?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "GET 资产列表 (200)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));\r",
+              "pm.test(\"含 total 与 rows 数组\", () => {\r",
+              "    const j = pm.response.json();\r",
+              "    pm.expect(j).to.have.property(\"total\");\r",
+              "    pm.expect(j.rows).to.be.an(\"array\");\r",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {}
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/hardware?limit=5",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "hardware"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "5"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET 未授权访问 (401)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"HTTP 401 未授权\", () => pm.response.to.have.status(401));\r",
+              "pm.test(\"返回 JSON 错误提示\", () => {\r",
+              "    const j = pm.response.json();\r",
+              "    const msg = j.error || j.message;\r",
+              "    pm.expect(msg).to.be.a(\"string\").and.not.empty;\r",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {}
+      },
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/hardware?limit=5",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "hardware"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "5"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "靶点1-强删在借员工 (拦截)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"HTTP 200 (防 200 假象)\", () => pm.response.to.have.status(200));\r",
+              "pm.test(\"业务层拦截强删员工\", () => {\r",
+              "    const j = pm.response.json();\r",
+              "    pm.expect(j.status).to.eql(\"error\");\r",
+              "    pm.expect(j.messages).to.have.property(\"assigned_assets\");\r",
+              "    pm.expect(j.messages.assigned_assets[0]).to.match(/asset(s)? assigned/i);\r",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {}
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/users/{{staff_user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "users",
+            "{{staff_user_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "靶点4-强删被引用型号 (拦截)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"HTTP 200 (防 200 假象)\", () => pm.response.to.have.status(200));\r",
+              "pm.test(\"业务层拦截强删被引用型号\", () => {\r",
+              "    const j = pm.response.json();\r",
+              "    pm.expect(j.status).to.eql(\"error\");\r",
+              "    pm.expect(j.messages).to.include(\"associated with one or more assets\");\r",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {}
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/models/{{in_use_model_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "models",
+            "{{in_use_model_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "靶点2-强借Pending资产 (拦截)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"HTTP 200 (防 200 假象)\", () => pm.response.to.have.status(200));\r",
+              "pm.test(\"业务层拦截强借 Pending 资产\", () => {\r",
+              "    const j = pm.response.json();\r",
+              "    pm.expect(j.status).to.eql(\"error\");\r",
+              "    pm.expect(j.messages).to.include(\"not available for checkout\");\r",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disabledSystemHeaders": {}
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"checkout_to_type\": \"user\",\r\n  \"assigned_user\": {{staff_user_id}},\r\n  \"note\": \"API bypass regression test\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/hardware/{{pending_asset_id}}/checkout",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "hardware",
+            "{{pending_asset_id}}",
+            "checkout"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
