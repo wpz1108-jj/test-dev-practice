@@ -1,0 +1,8 @@
+Asset Tag,Item Name,Category,Model Name,Status,Purchase Cost,Notes
+ASSET-CSV-OK01,Normal CSV Test Laptop,Laptops,ThinkPad X1,Ready to Deploy,5000,Normal valid row
+ASSET-001,Duplicate Tag Row,Laptops,ThinkPad X1,Ready to Deploy,3000,Duplicate existing asset_tag
+ASSET-CSV-EMPTY,,Laptops,,Ready to Deploy,2000,Missing item name and model
+ASSET-CSV-BADCOST,Bad Cost Asset,Laptops,ThinkPad X1,Ready to Deploy,-100,Negative purchase cost
+ASSET-CSV-TEXTCOST,Text Cost Asset,Laptops,ThinkPad X1,Ready to Deploy,abc,Non-numeric purchase cost
+ASSET-CSV-LONG,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,Laptops,ThinkPad X1,Ready to Deploy,1000,300 chars name overflow test
+ASSET-CSV-INJECT,=1+1,Laptops,ThinkPad X1,Ready to Deploy,1000,=SUM(1,2)

@@ -147,3 +147,21 @@
 - **今日收获 / 避坑总结（1~2 句话）**：
   - 接口自动化测试绝不能只断言 HTTP `200`，必须按真实业务协议拆解 `status`/`messages` 并结合数据库与操作日志交叉验证。
   - 借用 AI 写 Postman JS 断言脚本并盯紧业务校验逻辑是高效工程做法，但核心 Python `dict` 与 `requests` 必须靠“填空/照改”补足到 90%+ 理解度，不能被“看懂 AI 代码”的错觉带进 `pytest` 阶段。
+
+### Day 8（2026-12-22 ～ 2026-12-23 午间补完）
+- **今日进度**：
+  - **基础任务**：完成 Day 8 SQL 脱稿 3 题（`K2`/`S3`/`C5` 连续 3 天零失误转 `🟢`，基础三题型收官，书写速度大幅提升）；独立补全并跑通 20～25 行 Python 日志解析脚本 `day8_log_analyzer.py`（`total=6`、Top 1 `3次`、`exit code 0`）；完成前后端 Bug 定界全链路随堂八股检验。
+  - **项目任务**：完成 F12 `Offline` 断网恢复、弱网连点与 Postman 借出重放幂等实测；执行 7 行畸形 CSV 批量导入与导出公式注入验证，挖出 `CSV-01`～`CSV-04` 四项真问题；完成首次 30 分钟限时 Laravel 白盒源码核验（`AssetsController.php` L488～501）。
+- **遇到的报错 / 卡点现象**：
+  - **SQL 两处细节**：① `count (assets.id)` 在函数名与 `(` 之间多敲空格（MySQL 默认未开 `IGNORE_SPACE` 会直接报错）；② `status_labels.name is ('Ready to Deploy', 'Archived')` 误将列表匹配运算符 `IN` 写成 `IS`。
+  - **Python 目录嵌套与概念表述小偏差**：PyCharm 将脚本建在了嵌套的 `pythonProject/` 子目录且硬编码了绝对路径（收尾已规范迁移至 `03-api-and-ai-tests/pytest-scripts/day8_log_analyzer.py` 并改相对路径）；口述 `dict.get(msg, 0)` 时准确指出会报 `KeyError`，但表述上把 `msg`（`key`）与次数（`value`）说混，已及时纠偏。
+  - **CSV 导入实测踩出 4 项真缺陷/问题**：`CSV-01` 非数字成本 `abc` 零报错被静默置空 `NULL` 入库（`id=12`）；`CSV-02` 导入接口 `POST /api/v1/imports/process/1` 在有校验失败行时返回 **`500 Internal Server Error`**；`CSV-03` 报错表 `#errors-table` 未对超长无空格文本换行导致第 0 列撑宽至 **`2758px`** 溢出屏幕，且缺行号/`asset_tag`；`CSV-04` 导出 CSV 末尾混入底部合计行。
+- **排查过程（我用了什么命令/抓包/查库手段）**：
+  - 结合 Chrome F12 Network（抓到 `ERR_INTERNET_DISCONNECTED`、单次 `302` 防连点、导入接口 `500`）、Navicat 查 `assets` / `action_logs`（核实 `id=9～13` 落库与 `purchase_cost=NULL`）及纯文本查看导出 CSV（确认 `'=1+1` 已中和转义）。
+  - 使用 `docker exec snipeit_app sed -n '480,508p' /var/www/html/app/Http/Controllers/Assets/AssetsController.php` 定位 `CANDIDATE-01` 后端源码逻辑。
+- **根本原因与解决方案**：
+  - **白盒证伪 `CANDIDATE-01`**：`AssetsController.php` 第 `488～501` 行仅在目标状态既非 `pending` 也非 `deployable` 时才清空 `assigned_to` 并自动归还，且第 `489` 行注释明写 `// Pending is allowed here`（支持待维修/待归还期间保留持有人追踪）。据此将其改定性为 **By Design**，避免了向开源社区提交垃圾 Issue。
+  - Day 9 缺陷报告聚焦真正站得住脚的 `CSV-01`、`CSV-02`、`CANDIDATE-02`、`CSV-03`。
+- **今日收获 / 避坑总结（1~2 句话）**：
+  - 30 分钟轻度白盒源码核验直接帮我们避开了一个“黑盒看似像状态机 Bug、实为业务 By Design”的误报坑，这比盲目凑 Bug 数量更有工程含金量。
+  - 批量导入器极易与单条表单校验脱节：测 CSV 必须覆盖“非数字文本金额”“超长无空格字符串”“公式注入 `=1+1`”并同步检查接口状态码与原始导出文本。

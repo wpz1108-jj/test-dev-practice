@@ -197,3 +197,34 @@ data = resp.json()  # 反序列化为 Python dict
 assert resp.status_code == 200
 assert "total" in data and isinstance(data["rows"], list)
 ```
+
+---
+
+## Day 8（2026-12-22）：Python 日志解析计数 + CSV 导入安全 + 前后端 Bug 定界
+
+### 1. Python 大日志解析与 `dict` 计数（测试笔试高频模板）
+```python
+error_counts = {}
+with open(log_path, "r", encoding="utf-8") as f:          # 逐行流式读取，防大文件撑爆内存
+    for line in f:
+        if ".ERROR:" in line:                             # 精准匹配主报错行，避开堆栈行误算
+            msg = line.split(".ERROR:", 1)[1].strip()     # 只切 1 刀取右半边，去首尾空格换行
+            error_counts[msg] = error_counts.get(msg, 0) + 1  # key=报错文本, value=出现次数
+
+top_errors = sorted(error_counts.items(), key=lambda x: x[1], reverse=True)
+```
+- **`KeyError` 避坑**：`msg` 是 `key`（报错文本），出现次数是 `value`。第一次遇到新 `msg` 时字典里还没有这个 `key`，直接写 `error_counts[msg] + 1` 会报 **`KeyError`**；用 `error_counts.get(msg, 0)` 表示“找不到该 `key` 就先返回默认值 `0`”，再 `+ 1` 写回。
+
+### 2. MySQL 细节补记（Day 8 错题沉淀）
+- **函数与左括号必须紧贴**：默认未开 `IGNORE_SPACE` 时，必须写 `COUNT(assets.id)`，写成 `count (assets.id)` 会直接报错。
+- **`IS` vs `IN`**：`IS` 只用于判空（`IS NULL` / `IS NOT NULL`）或布尔值；匹配多个候选值列表必须用 **`IN ('A', 'B')`**。
+
+### 3. 批量 CSV 导入器高频测试点
+- 校验一致性（与单条表单对比）：重复唯一键、缺必填项、负数金额、**非数字文本金额（如 `abc` 防静默置空 `NULL`）**、超长无空格字符串（防前端报错表横向溢出）；
+- 接口状态码规范：业务校验失败应返回 `422`/`400`（或带明细的 `200`），不应炸 `500`；
+- **CSV 公式注入（CSV Injection）**：输入 `=1+1`、`=SUM(1,2)` 等以 `=`/`+`/`-`/`@` 开头的文本，**用纯文本编辑器检查导出 CSV**，确认是否已前置单引号（如 `'=1+1`）中和转义。
+
+### 4. 随堂八股：前后端 Bug 定界全链路
+- **快速定位步骤（先懂原理）**：页面操作当成餐馆点单——前端是点菜平板、F12 抓到的请求/响应是菜单与小票、后端+数据库是后厨与账本；抓包一眼定归属。
+- **稍专业口语表述（面试直接用）**：
+  > “定位前后端 Bug 核心是**抓包看接口、查库验落库、看日志定根因**：先打开 F12 看有没有发出请求、请求 URL 和参数对不对，没发请求或传参错误一般先查前端；如果请求参数正确，但响应状态码异常（比如校验失败返回 `500`）或数据与业务规则不符，再结合数据库核对落库字段，就能定界为后端问题，`5xx` 时还会查服务端日志（如 `laravel.log`）附带异常堆栈；如果接口返回的 JSON 正确，但页面错乱、样式溢出（例如长文本撑破表格）或提示缺失，则属于前端展示与交互问题。”

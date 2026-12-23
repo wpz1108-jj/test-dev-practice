@@ -1,0 +1,10 @@
+[2026-12-21 13:50:01] production.INFO: User id=1 logged in successfully
+[2026-12-21 13:52:10] production.ERROR: SQLSTATE[23000]: Integrity constraint violation
+#0 /var/www/html/vendor/laravel/framework/Database/Connection.php(712): ERROR_CODE_23000
+[2026-12-21 14:01:15] production.WARNING: Token expiration set to 20 years for user id=2
+[2026-12-21 14:05:33] production.ERROR: HttpException: This action is unauthorized.
+[2026-12-21 14:08:40] production.ERROR: SQLSTATE[23000]: Integrity constraint violation
+[2026-12-21 14:12:09] production.INFO: Asset id=3 soft deleted by user id=1
+[2026-12-21 14:19:55] production.ERROR: ErrorException: Undefined array key "asset_tag"
+[2026-12-21 14:25:02] production.ERROR: HttpException: This action is unauthorized.
+[2026-12-21 14:30:44] production.ERROR: SQLSTATE[23000]: Integrity constraint violation

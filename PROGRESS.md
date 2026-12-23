@@ -1,17 +1,19 @@
-# 25 天 QA 实战进度追踪（最新：Day 7，Phase 2 接口攻防通关）
+# 25 天 QA 实战进度追踪（最新：Day 8 完成，准备开启 Day 9）
 
-- **近期完成（Day 6～Day 7，12/20 ～ 12/21）**：
-  - **SQL 脱稿盲写（连续 2 天打卡）**：
-    - Day 6（0/3）：`K8`（单层 `WHERE`）、`C1`（末尾零多逗号）**连续 3 天零失误正式升级 `🟢 已通关`**；
-    - Day 7（**1/3 首次一次全对**）：题 2 `INNER JOIN + GROUP BY 主键 + HAVING` 一次全对，题 1 仅错 `COUNT(*)`；`K2`/`S3`/`C5` 推进至连续 2 天零失误，`K1`/`S4`/`C2`/`C4` 升为 `🟡 观察中`。
-  - **API 鉴权与 5 大绕过前端靶点实测（落盘至 `02-test-cases/boundary-and-auth-checklist.md`）**：
-    - 跑通 `GET /api/v1/hardware`（`200`）、`No Auth`/篡改 Token（`401`，实测本地化字段为 `error` 而非 `message`）与普通员工 `staff01` 垂直越权（`403`，字段为 `message`）；
-    - 实测 5 靶点：靶点 1（强删在借员工）、靶点 2（强借 `Pending` 资产 `id=8`）、靶点 4（无物理外键强删已引用型号）均被后端业务层拦截（**HTTP `200 OK` 假象 + `status: "error"`**）；**靶点 3（强删在借资产 `id=3`）放行软删除**（自动清空 `assigned_to` 并记 `checkin from` + `delete` 双日志，但与靶点 1 正反向校验不对称且 `status_id` 仍停在 `2`）；靶点 5 顺带发现普通员工默认可在 `/account/api` 自签 **20 年有效期** Token 的安全风控观察项。
-  - **Postman / Newman 工程化与 Python `requests` 实敲**：
-    - 完成 `Snipe-IT-QA` 集合环境变量化与脱敏导出（[snipeit-qa-collection.json](03-api-and-ai-tests/postman/snipeit-qa-collection.json)、[snipeit-local.env.template.json](03-api-and-ai-tests/postman/snipeit-local.env.template.json) 与 [README.md](03-api-and-ai-tests/postman/README.md)），**Newman CLI 跑通 5 请求 / 10 断言 / 0 失败（`670ms`，`EXIT_CODE=0`）**；
-    - 用 Python `requests` 跑通 3 个核心接口断言场景（`200` / `401` / `200` 业务拦截假象）；沉淀 Cookie/Session/Token/JWT 随堂八股至 `daily-study-notes.md`。
-- **暴露薄弱点 & 体感检查点校准（Day 6/7 主动复盘）**：
-  - **SQL 残余 4 个红灯**：`K7`（`LEFT JOIN` 计数回潮用 `COUNT(*)`，应为 `COUNT(右表.id)`）、`K10/S1`（列表子查询骨架 `WHERE 子表.外键 IN (SELECT id ...)` + 单列约束 + `IN ('A', 'B')`）、`K6`（无分组误写 `HAVING`）、`S5`（判空误写 `> 0` 应为 `IS NOT NULL`）。
-  - **Python 数据结构与接口代码消化度偏低（重要风险提前暴露）**：Day 7 耗时约 4 小时负荷偏重，因对 Python `dict`/`list` 与 `requests` 对象尚不熟，白纸盲写跨度过大导致仅看懂 60%～70%（场景 2/3 由 AI 一键生成）。**校准策略**：从 Day 8 起 Python 日练改用**“三步爬坡法”（带注释骨架 → 人工填空/照样改写，禁用一键生成 → 2 句口述复盘）**，把消化度拉到 90%+ 再进 Day 11 `pytest`；同日不再叠加 2 个以上重脑力新工具/新代码模块。
-- **被测系统状态**：Snipe-IT v8.8.6（`localhost:8000`）+ MariaDB 11.8.10（`localhost:3307`）运行稳定；靶点 3 软删 `id=3` 后活跃资产总数 `total=5`；待查重/白盒种子保持 `CANDIDATE-01`（`TC-029` 在借改 `Pending`）、`CANDIDATE-02`（`TC-034` 搜索 `%`/`_` 通配符未转义）及靶点 3 正反向校验不对称。
-- **Day 8 第一步任务（12/22，总控 3～3.5 小时减负版）**：① **P0（30 min）**：SQL 脱稿 3 题（攻最后 4 个红灯 `K7/K10/K6/S5` + 验 `K2/S3/C5` 转 `🟢`）；② **P1（35 min）**：Python 补洞（补透昨日 `requests`/`dict` 剩余 30% + 骨架填空法写 15 行极简 `laravel.log` 报错计数）；③ **P2（60 min）**：3 项异常专项（弱网/断网、连点防重放）+ 畸形 CSV 导入攻防；④ **P3（弹性 25 min）**：限时 Laravel 源码白盒定界（AI 指路具体文件与行号）。
+- **近期完成（Day 8，12/22 ～ 12/23 午间收口）**：
+  - **SQL 脱稿盲写（基础三题型收官，速度显著提升）**：
+    - `K2`（`LEFT`/`INNER` 选择）、`S3`（`GROUP BY` 条件反射）、`C5`（引号/反引号）**连续 3 天零失误正式升级 `🟢 已通关`**（累计通关 7 项）；`K6`/`K7`/`S1`/`S5` 全部脱红转黄；
+    - 仅剩 2 处微瑕：`count (assets.id)` 函数与左括号多空格（`C2`）及 `status_labels.name is (...)` 误用 `IS` 替代 `IN`（`K10`）；Day 9 起正式换挡为 **`1 + 2` 进阶模式**（1 道历史冷门混搭抽查 + 2 道新梯度：`CASE WHEN` 条件统计与三表联查）。
+  - **Python 实敲 `laravel.log` 报错统计（20～25 行）**：
+    - 亲手补全并跑通 [day8_log_analyzer.py](03-api-and-ai-tests/pytest-scripts/day8_log_analyzer.py)（基于 [sample_laravel.log](03-api-and-ai-tests/pytest-scripts/sample_laravel.log)），6 处核心逻辑一次写对（过滤 `.ERROR:` 防误算堆栈、`split` 切分、`dict.get(msg, 0) + 1` 累加、`sorted` 降序 + 2 条 `assert`），输出 `total=6`、Top 1 `3次`、`exit code 0`。
+  - **3 项异常专项 + 畸形 CSV 导入攻防（落盘至 [boundary-and-auth-checklist.md](02-test-cases/boundary-and-auth-checklist.md)）**：
+    - `Offline` 断网提交恢复、弱网连点 `/hardware/create`、Postman 连续重放 `checkout` 幂等性全部通过（DB 无重复/残缺脏数据）；
+    - 上传 [malformed-assets-utf8.csv](02-test-cases/csv-samples/malformed-assets-utf8.csv)（7 行，部分成功 4 拦 / 3 入库），**导出 CSV 公式注入防护通过**（`=1+1` 自动中和为 `'=1+1`），并实测挖出 **4 项真问题**：`CSV-01`（非数字 `abc` 零报错静默置空 `NULL` 入库，`id=12`）、`CSV-02`（`POST /api/v1/imports/process/1` 校验失败返回 **`500 Internal Server Error`**）、`CSV-03`（`#errors-table` 未换行撑宽至 `2758px` 溢出且缺行号/`asset_tag`）、`CSV-04`（导出 CSV 末尾混入底部合计行）。
+  - **30 分钟限时 Laravel 白盒源码核验（重大避坑战果） + 随堂八股**：
+    - 核验容器内 `AssetsController.php` `update()`（第 `488～501` 行），证实 `CANDIDATE-01`（在借资产改 `Pending` 未清空 `assigned_to`）系代码刻意排除 `pending`（第 489 行注释 `// Pending is allowed here`，仅 `archived`/`undeployable` 触发自动归还），**定性为 By Design，成功避免误报垃圾 GitHub Issue**；
+    - 完成前后端 Bug 定界全链路随堂八股口述检验，并将“先听懂 → 再稍专业表达”双层教学规则固化至 `PLAN.md`。
+- **当前薄弱点与关注项**：
+  - **SQL**：`COUNT(` 紧贴无空格、`IS` 仅判空/布尔而集合必用 `IN`；明日进入 `CASE WHEN` 与三表联查新梯度需稳住准确率；
+  - **Python**：`dict` 概念表述已纠偏（`msg` 是 `key`、次数是 `value`，`dict[key]` 缺失会报 `KeyError`，`.get(key, 0)` 提供默认返回值 `0`），明日继续保持 20～25 行实敲节奏（`pymysql` 直连查库）。
+- **被测系统状态**：Snipe-IT v8.8.6（`localhost:8000`）+ MariaDB 11.8.10 运行稳定；库内现有 `id=9`（`ASSET-NET-01`）、`id=10`（`ASSET-IDEMP-01`）、`id=11～13`（CSV 实测入库）；**真正站得住脚的 Phase 2 缺陷报告靶点已锁定**：`CSV-01`（`abc` 静默置空）、`CSV-02`（导入校验返 `500`）、`CANDIDATE-02`（搜索 `%`/`_` 通配符未转义）、`CSV-03`（报错表 `2758px` 溢出）及靶点 3 正反向校验不对称观察。
+- **Day 9 第一步任务（12/23）**：① **P0**：SQL `1+2` 换挡升级（1 道冷门混搭 + `CASE WHEN` + 三表联查）；② **P1**：Python `pymysql` 直连 MariaDB 查库核验脚本（20～25 行）；③ **P2**：真缺陷 GitHub Issues 查重 + **亲手撰写 1～2 份标杆缺陷报告**（优先 `CSV-01` / `CSV-02` / `CANDIDATE-02`），其余由 AI 格式化落盘至 `04-bug-reports/` + 人工逐字 Review。
