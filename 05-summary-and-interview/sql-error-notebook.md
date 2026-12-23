@@ -12,14 +12,15 @@
 | :--- | :--- | :--- | :--- | :---: |
 | K1 | **`LEFT JOIN` 的 `ON` vs `WHERE`** | 把右表过滤条件放 `WHERE`，或不知道 `ON` 后能接 `AND` | `ON ... AND` 在拼接前滤右表（保住左表全量）；`WHERE` 在拼接后滤整表，会把右表为 `NULL` 的行干掉使 `LEFT JOIN` 退化成 `INNER JOIN`（反查缺失 `WHERE 右表.id IS NULL` 除外） | 🟡 观察中（连续2天零失误） |
 | K2 | **`LEFT JOIN` vs `INNER JOIN` 适用边界** | 不确定该用哪种连接，或混写成 `LEFT INNER JOIN` | 只问一句：左表没匹配上的行还要不要？要保留（含未/所有/即使…也保留）→ `LEFT JOIN`；只要交集 → `INNER JOIN` | 🟢 已通关（连续3天零失误） |
-| K3 | **`AVG()` 跳过 `NULL` 的分母机制** | 误以为 `AVG()` 把 `NULL` 当 0 计入分母 | `AVG(col)` 默认跳过 `NULL`（分母只算非空行数）；若需空值按 0 摊入，必须写 `AVG(IFNULL(col, 0))` | 🟡 已懂待实战 |
+| K3 | **`AVG()` 跳过 `NULL` 的分母机制** | 误以为 `AVG()` 把 `NULL` 当 0 计入分母；标量子查询直接写 `AVG(purchase_cost)` 漏包 `IFNULL` | `AVG(col)` 默认跳过 `NULL`（分母只算非空行数）；若需空值按 0 摊入，必须写 `AVG(IFNULL(col, 0))` | 🔴 待专项验收 |
 | K4 | **SQL 逻辑执行顺序** | 误以为从右往左执行；在 `WHERE` 误用 `SELECT` 别名 | 执行顺序：`FROM / JOIN ... ON` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`；写复杂 SQL 应先定 `FROM/JOIN/WHERE` 最后填 `SELECT` | 🟡 已懂待实战 |
 | K5 | **逻辑外键 vs 物理外键** | Navicat「外键」页签为空就找不到表关联关系 | Snipe-IT 靠代码维护逻辑外键；去「设计表 → 索引」找 `*_id` / `assigned_to` 连对方主表 `id` | 🟢 已打通 |
-| K6 | **分组压扁原理与 `HAVING` 定位** | 分组后仍写 `SELECT *` 或带明细列 `id`；无分组却乱写 `HAVING` | `GROUP BY` 把多行压扁成 1 行，明细列失效，`SELECT` 只能写分组列 + 聚合函数；没分组绝不写 `HAVING` | 🟡 观察中（连续1天零失误） |
-| K7 | **`COUNT(*)` vs `COUNT(可空列)`** | 统计已领用数用 `COUNT(name)`；左连接统计每人数用 `COUNT(*)` / `COUNT(id)` / `COUNT(department_id)` | `COUNT(*)` 数总行数（左连接未匹配行也会被算成 1）；统计非空/右表真实数量必须用 `COUNT(右表.id)` 或 `COUNT(可空列)` | 🟡 观察中（连续1天零失误） |
+| K6 | **分组压扁原理与 `HAVING` 定位** | 分组后仍写 `SELECT *` 或带明细列 `id`；无分组却乱写 `HAVING`；错用 `HAVING` 代替行级 `CASE WHEN` 条件聚合 | `GROUP BY` 把多行压扁成 1 行，明细列失效，`SELECT` 只能写分组列 + 聚合函数；没分组绝不写 `HAVING`；`HAVING` 仅滤聚合后的整组，判断单行条件放 `SELECT` 的 `CASE WHEN` | 🔴 待专项验收 |
+| K7 | **`COUNT(*)` vs `COUNT(可空列)`** | 统计已领用数用 `COUNT(name)`；左连接统计每人数/每型号数写 `COUNT(*)` / `COUNT(id)` / `COUNT(department_id)` | `COUNT(*)` 数总行数（左连接未匹配行也会被算成 1）；统计非空/右表真实数量必须用 `COUNT(右表.id)` 或 `COUNT(可空列)` | 🔴 回潮待清零 |
 | K8 | **单层 `WHERE` 唯一性与子查询隔离** | 同层连写两个 `WHERE`；子查询内引用外层 `AS` 别名 | 同层只能写 **1 个 `WHERE`**，多条件用 `AND`；子查询是独立范围，不认识外层别名 | 🟢 已通关（连续3天零失误） |
 | K9 | **基础语法概念（`FROM`、`*`、`IN`、判空、`AS` 位置）** | `FROM` 写列名、`name *` 混写、`IN ('A' or 'B')`、`= null`、`HAVING` 里写 `AS` | `FROM` 只跟表名；`*` 与列名二选一；`IN` 用逗号；判空只用 `IS [NOT] NULL`；`AS` 只在 `SELECT` 定义 | 🟢 基本通关 |
-| K10 | **列表子查询骨架、单列约束与多值 `IN`** | `FROM assets IN id (...)`；子查询返回 2 列；`WHERE name = ('A' 'B')` 或 `name IS ('A', 'B')`；裸写 `OR 'B'`；`AND/OR` 混用不加括号 | 标准骨架：`FROM 子表 WHERE 子表.外键 IN (SELECT 主表.id FROM 主表 WHERE ...)`；① `IN` 放 `WHERE`；② 括号内只 `SELECT` 1 列；③ 多值必用 **`IN ('A', 'B')`**（`IS` 仅用于 `NULL`/布尔值） | 🔴 待专项验收 |
+| K10 | **列表子查询骨架、单列约束与多值 `IN`** | `FROM assets IN id (...)`；子查询返回 2 列；`WHERE name = ('A' 'B')`、`name IS ('A', 'B')` 或 **`is in (...)`**；裸写 `OR 'B'`；`AND/OR` 混用不加括号 | 标准骨架：`FROM 子表 WHERE 子表.外键 IN (SELECT 主表.id FROM 主表 WHERE ...)`；① `IN` 放 `WHERE`；② 括号内只 `SELECT` 1 列；③ 多值必用 **`IN ('A', 'B')`**（SQL 无 `IS IN`，`IS` 仅用于 `NULL`/布尔值） | 🔴 待专项验收 |
+| K11 | **`CASE WHEN` 条件分组统计语法与位置** | 写出残缺 `sum(THEN 1)` / `sum(THEN 0)`；把 `SUM(CASE WHEN ... END)` 误写到 `GROUP BY` 下方；错用 `HAVING` 替代单行条件计数 | 完整写法 **`SUM(CASE WHEN 条件 THEN 1 ELSE 0 END)`**（或 `COUNT(CASE WHEN 条件 THEN 1 END)`）作为一列统计表达式**必须放在 `SELECT` 列表里**；`GROUP BY` 只放分组键 | 🔴 新增待验收 |
 
 ---
 
@@ -38,7 +39,7 @@
 | 编号 | 粗心模式 | 典型错例 | 10 秒防错自检项 | 当前状态 |
 | :--- | :--- | :--- | :--- | :---: |
 | C1 | **`SELECT` 最后一个字段后多逗号** | `select asset_tag, name, purchase_cost, from assets` | 交卷前专盯 `FROM` 前面紧挨着的字符是不是多了 `,` | 🟢 已通关（连续3天零失误） |
-| C2 | **关键词 / 表名 / 列名拼写与多余空格** | `form`、`selsect`、`limt`、`VAG`、`ona.`、`assets .id`、**`count (assets.id)`（函数名后多空格）** | 快扫关键词拼写；**MySQL 聚合函数 `COUNT(`/`SUM(`/`AVG(` 左括号必须紧贴函数名，禁止加空格**（默认未开 `IGNORE_SPACE` 会直接报错） | 🔴 待清零 |
+| C2 | **关键词 / 表名 / 列名拼写与多余空格** | `form`、`selsect`、`limt`、`VAG`、`ona.`、`assets .id`、`usrsname`、**`count (assets.id)`（函数名后多空格）** | 快扫关键词拼写；**MySQL 聚合函数 `COUNT(`/`SUM(`/`AVG(` 左括号必须紧贴函数名，禁止加空格**（默认未开 `IGNORE_SPACE` 会直接报错） | 🔴 待清零 |
 | C3 | **别名与原表名混用/叠加（`1054`）** | `a.assets.deleted_at`、起了别名 `a` 后又写 `assets.` | 整句二选一：要么全用别名，要么全用原表名 | 🟡 观察中 |
 | C4 | **多表漏写表前缀（`1052`）或漏写 `LEFT JOIN`** | `ON assigned_to = id`、连写两个 `ON` | 多表一律 `表名.列名`；每增一表必完整写 `JOIN ... ON ...` | 🟡 观察中（连续2天零失误） |
 | C5 | **引号使用不清（单引号/反引号/双引号/不加）与中英文标点混用** | 中文逗号 `，`、中文括号 `（）`、文字 `R&D` 漏引号、列名误加引号、分不清 `''`/`""`/反引号/不加 | **MySQL 引号铁律**：① 查内容（**文字、日期**）套英文单引号 `''`（如 `'Pending'`、`'2029-01-01'`）；② **数字、`NULL`、普通表名/字段名**啥都不加；③ **中文或带空格的别名**套反引号 `` ` ``（如 `` AS `资产数量` ``）；④ **双引号 `""` 基本不用**；全英文半角符号 | 🟢 已通关（连续3天零失误） |
@@ -155,6 +156,22 @@
   - **明日（Day 9）出题机制科学换挡**：基础三题型肌肉记忆已成型，继续重复原题边际收益递减。从 Day 9 起切换为 **“1 道历史冷门错点混搭抽查 + 2 道新梯度进阶题”**：
     1. **混搭防遗忘题**：随机融合 `LEFT JOIN ... WHERE 右表.id IS NULL`（反查缺失）+ `K3` `AVG(IFNULL(col, 0))` + 标量子查询 `> (SELECT AVG(...))` + `S2` 主表方向 + `COUNT(` 紧贴括号与 `IN`；
     2. **新梯度进阶题**：按 `PLAN.md` 梯度正式解锁 **`CASE WHEN` 条件分组统计**（单次扫描同时算总数与已借出数，呼应 Day 1 曾卡过的痛点）与 **三表联查**（后续 Day 10～12 再解锁自连接与窗口函数 `ROW_NUMBER()` 分组 Top-N）。
+
+### Day 9（2026-12-23）｜主题：`1+2` 进阶换挡首日（`CASE WHEN` + 三表联查 + 冷门混搭抽查）
+- **今日脱稿题表现**：0 / 3 一次通过（已完成自主批改定位全部错因；反查缺失 `LEFT JOIN ... IS NULL`、主表方向 `S2`、`ON ... AND` 与三表 `INNER JOIN` 骨架均跑通）
+- **🧠 概念盲区命中**：
+  - **K10**：题 1 将多值匹配误写成 `users.username is in (...)`（SQL 中只有 `IN (...)`，没有 `IS IN`）；
+  - **K11（新增）**：题 2 首次手写 `CASE WHEN` 出现残缺写法 `sum(THEN 1)` / `sum(THEN 0)`，且将完整写对的 `SUM(CASE WHEN ... END)` 误放到了 `GROUP BY` 下方（应移回 `SELECT` 列表）；
+  - **K6 + K11**：题 2 用 `COUNT(purchase_cost)` + `HAVING >= 5000` 代替行级条件聚合（`HAVING` 滤的是聚合后的分组结果，判断单台价格 `>= 5000` 应放进 `SELECT` 的 `CASE WHEN`）；
+  - **K7（回潮）**：题 2 统计 `LEFT JOIN` 有效资产总数回潮写成 `COUNT(*)`（会把 0 资产型号空行误计为 1，必用 `COUNT(assets.id)`）；
+  - **K3**：题 3 标量子查询直接写 `AVG(purchase_cost)`，漏包 `IFNULL(purchase_cost, 0)`（默认跳过 `NULL` 不计入分母）。
+- **🧩 审题偏差命中**：
+  - 无新增 `S1`～`S5` 结构选错（`LEFT JOIN` 方向与三表外键关联均未出错）。
+- **⚡ 粗心手生命中**：
+  - **C2**：题 1 `usrsname` 拼写错误（应为 `username`）。
+- **状态升级（🔴→🟡→🟢）与明日出题策略**：
+  - `K1`、`S4`、`C4` 维持 `🟡 观察中（连续2天零失误）`（今日为自评摘要未见原始 SQL，明日本轮提交原始 SQL 复验零失误再正式转 `🟢`）；`K3`/`K6`/`K7` 回调红灯，新增 `K11` 红灯；
+  - **明日（Day 10）定向出题策略**：继续 `1 + 2` 模式，精准围剿 **`K11`（`CASE WHEN` 完整放 `SELECT`、禁与 `HAVING` 混用）+ `K7`（`COUNT(右表.id)`）+ `K10`（纯 `IN` 无 `IS IN`）+ `K3`（`AVG(IFNULL)`）+ `C2` 拼写**，同步加入三表联查/自连接进阶。
 
 ---
 

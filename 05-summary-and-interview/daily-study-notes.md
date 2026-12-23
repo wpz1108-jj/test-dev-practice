@@ -228,3 +228,63 @@ top_errors = sorted(error_counts.items(), key=lambda x: x[1], reverse=True)
 - **快速定位步骤（先懂原理）**：页面操作当成餐馆点单——前端是点菜平板、F12 抓到的请求/响应是菜单与小票、后端+数据库是后厨与账本；抓包一眼定归属。
 - **稍专业口语表述（面试直接用）**：
   > “定位前后端 Bug 核心是**抓包看接口、查库验落库、看日志定根因**：先打开 F12 看有没有发出请求、请求 URL 和参数对不对，没发请求或传参错误一般先查前端；如果请求参数正确，但响应状态码异常（比如校验失败返回 `500`）或数据与业务规则不符，再结合数据库核对落库字段，就能定界为后端问题，`5xx` 时还会查服务端日志（如 `laravel.log`）附带异常堆栈；如果接口返回的 JSON 正确，但页面错乱、样式溢出（例如长文本撑破表格）或提示缺失，则属于前端展示与交互问题。”
+
+---
+
+## Day 9（2026-12-23）：MySQL `CASE WHEN` + Python `pymysql` + 幂等/弱网八股 + `SnipeClient` 预习
+
+### 1. MySQL 新梯度：`CASE WHEN` 条件分组统计
+```sql
+SELECT
+    models.name AS `型号名称`,
+    COUNT(assets.id) AS `资产总数`,
+    SUM(CASE WHEN assets.assigned_to IS NOT NULL THEN 1 ELSE 0 END) AS `已借出数`,
+    SUM(CASE WHEN assets.purchase_cost >= 5000 THEN 1 ELSE 0 END) AS `高价资产数`
+FROM models
+LEFT JOIN assets
+    ON models.id = assets.model_id AND assets.deleted_at IS NULL
+WHERE models.deleted_at IS NULL
+GROUP BY models.id, models.name
+ORDER BY `资产总数` DESC;
+```
+- **避坑要点**：① `SUM(CASE WHEN 条件 THEN 1 ELSE 0 END)` 是完整的一列统计表达式，**必须放在 `SELECT` 里**，不能放进 `GROUP BY` 下方；② `HAVING` 过滤的是聚合后的整组，判断单行条件（如单台价格 `>= 5000`）必须用 `CASE WHEN`；③ `SUM(` / `COUNT(` 左括号紧贴函数名无空格；④ `LEFT JOIN` 计数用 `COUNT(右表.id)`，不可用 `COUNT(*)`。
+- **稍专业口语表述（面试直接用）**：
+  > “当需要在同一次分组聚合中同时统计多个不同条件的指标时，不能直接用 `WHERE` 过滤，因为 `WHERE` 会在分组前剔除不满足条件的行，影响其他统计列。标准做法是用 `CASE WHEN` 配合聚合函数做条件统计，例如 `SUM(CASE WHEN 条件 THEN 1 ELSE 0 END)`：先在行级对每条记录做条件判断并返回标记值，再由外层聚合函数按分组汇总，一次表扫描即可产出多维度统计结果。”
+
+### 2. Python `pymysql` 直连查库标准模板（接口自动化验库底座）
+```python
+import os
+import pymysql
+
+def get_asset_by_tag(asset_tag):
+    conn = pymysql.connect(
+        host="127.0.0.1", port=13306,
+        user=os.getenv("SNIPEIT_DB_USER", "snipeit"),
+        password=os.getenv("SNIPEIT_DB_PASS", ""),
+        database=os.getenv("SNIPEIT_DB_NAME", "snipeit"),
+        charset="utf8mb4",
+        cursorclass=pymysql.cursors.DictCursor,  # 每行自动映射为 dict，按列名取值
+    )
+    try:
+        with conn.cursor() as cursor:
+            sql = "SELECT id, asset_tag, purchase_cost FROM assets WHERE asset_tag = %s AND deleted_at IS NULL"
+            cursor.execute(sql, (asset_tag,))    # 参数化查询防注入；单元素元组必须带逗号
+            return cursor.fetchone()             # 单行返回 dict 或 None；fetchall() 返回 list[dict] 或 []
+    finally:
+        conn.close()                             # 异常时也能确保释放连接，防连接泄漏
+```
+- **稍专业口语表述（面试直接用）**：
+  > “在接口自动化中，我用 `pymysql` 建立数据库连接并配置 `DictCursor`，将查库结果直接映射为以字段名为键的字典（`fetchone()` 返回 `dict` 或 `None`，`fetchall()` 返回 `list[dict]`），方便与接口响应做字段级核对。执行 SQL 时统一用 `%s` 占位符传参避免拼接风险，并用 `try...finally` 释放连接防止连接泄漏。”
+
+### 3. 随堂八股：接口幂等性、防重放与弱网测试点
+- **核心区分**：`GET` / `PUT` / `DELETE` 语义天然幂等，`POST`（新增、下单、扣款）天然非幂等；幂等看**最终数据与状态副作用是否只有一次**，不要求每次返回文案完全一致。
+- **反驳“前端置灰防重复支付”的完整答题结构**：
+  1. **先肯定再补风险**：前端置灰能防普通用户手抖，是必要的第一道体验防线，但单靠前端兜不住；
+  2. **3 类打穿前端的场景**：① 弱网超时引发客户端/网关自动重试；② 用户开双标签页或手机+电脑同时点同一笔订单支付；③ 绕过前端通过抓包/Postman/脚本并发重放；
+  3. **测试验证动作**：Postman 重放 + 并发请求调支付接口，随后查库核对 **3 项**——支付流水表仅 1 条成功记录、账户余额仅扣 1 次、订单状态仅流转 1 次；
+  4. **后端兜底方案**：唯一请求标识（`Idempotency-Key`）+ Redis 防重放，叠加数据库**订单号唯一索引 / 乐观锁状态机更新**（`WHERE id=? AND status='UNPAID'`）做最终硬兜底。
+- **稍专业口语表述（面试直接用）**：
+  > “接口幂等性是指同一个请求执行一次和重复执行多次，对系统数据和业务状态产生的最终影响保持一致。`POST` 写接口天然非幂等，测试时我不会只测前端按钮防连点，而是会结合抓包重放、并发请求以及模拟弱网超时重试来验证，并查库核对是否产生重复记录或脏状态。后端通常通过 `Idempotency-Key` 配合 Redis 防重放，以及数据库唯一约束或乐观锁状态机来兜底。”
+
+### 4. Python 面向对象 `SnipeClient` 封装预习（待 Day 10 实敲）
+- `__init__(self, base_url, token, timeout=5)` 初始化时把公共配置挂在 `self` 上，并通过 `self.session = requests.Session()` + `self.session.headers.update(...)` 统一复用 TCP 连接与公共请求头（`Accept`、`Authorization`），消除用例层重复拼接 URL 和请求头的冗余代码，实现接口调用与测试断言解耦。
