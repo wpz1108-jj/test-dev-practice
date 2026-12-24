@@ -288,3 +288,31 @@ def get_asset_by_tag(asset_tag):
 
 ### 4. Python 面向对象 `SnipeClient` 封装预习（待 Day 10 实敲）
 - `__init__(self, base_url, token, timeout=5)` 初始化时把公共配置挂在 `self` 上，并通过 `self.session = requests.Session()` + `self.session.headers.update(...)` 统一复用 TCP 连接与公共请求头（`Accept`、`Authorization`），消除用例层重复拼接 URL 和请求头的冗余代码，实现接口调用与测试断言解耦。
+
+---
+
+## Day 10（2026-12-24）：接口自动化大局地图 + `pytest`/`fixture` 基础 + SQL 两条防错铁律
+
+### 1. 接口自动化工具映射大局地图（一眼看懂各脚本分工）
+| 手工测试工具 | 对应的 Python 自动化模块 | 核心职责（1 句话） |
+| :--- | :--- | :--- |
+| **Navicat** | `pymysql`（`day9_db_check.py`） | 代码直连 MariaDB（`13306`），跑参数化 SQL 查库核对落库结果 |
+| **Postman** | `requests` + `SnipeClient`（`day9_snipe_client.py`） | 代码带 `Bearer Token` 给 Snipe-IT（`8000`）发接口请求并拿响应 JSON |
+| **Postman 文件夹公共鉴权** | `requests.Session()` + `.headers.update(...)` | 配一次公共请求头，后续所有 `.get`/`.post`/`.delete` 自动携带，不用重复传 `headers` |
+| **手工逐条执行 & 写测试结果** | `pytest`（`test_*.py` / `def test_*()`） | 自动发现并隔离执行所有 `test_` 用例，单条挂不影响后续，自动出失败对比和汇总成绩单 |
+| **考前统一发工具箱** | `@pytest.fixture` | 统一准备好公共对象（如 `client` / 数据库连接），用例把 fixture 名写进参数即可自动注入复用 |
+
+- **常用响应解析速记**：
+  - `data = resp.json()`：把接口返回的 JSON 文本转成 Python 字典（`dict`）；
+  - `isinstance(data.get("rows"), list)`：检查从字典取出来的 `"rows"` 是不是列表（`list`），防接口异常返回 `None`/字符串导致报错；
+  - `self.session.get(...)` / `.post(...)` / `.delete(...)`：切换 HTTP 方法只需改方法名（如 `get_asset` → `delete_asset`）。
+
+### 2. `pytest` 与 `fixture` 稍专业口语表述（面试直接用）
+> “`pytest` 是 Python 主流的自动化测试框架，它能自动发现以 `test_` 开头的文件和函数并独立执行，单条用例失败不会阻断后续用例，且会输出详细的断言对比和汇总结果。`fixture` 是 `pytest` 的前置后置管理机制：通过 `@pytest.fixture` 封装公共对象（如带鉴权的接口客户端或数据库连接），测试用例只需把 `fixture` 名称作为参数声明就能自动注入复用，减少重复初始化代码。”
+
+### 3. SQL 两条防错死口诀（Day 10 错题沉淀）
+1. **`CASE WHEN` vs `HAVING` 一刀切**：
+   - 题干说 **“其中 XX 条件的台数”**（如“其中价格 `>= 3000` 的台数”）→ 是给结果表**多加一列数字**，不能删行，必须放 `SELECT` 的 **`SUM(CASE WHEN ... THEN 1 ELSE 0 END)`**；
+   - 题干说 **“只保留总台数 `>= 2` 的组”** → 是**删掉不达标的整行分组**，这才是 **`HAVING`**。
+2. **`WHERE` 永远不能直接写聚合函数**：
+   - `WHERE` 在分组聚合前逐行过滤，此时 `AVG`/`SUM`/`COUNT` 尚未算出；要比较“采购价 > 全表均值”，必须单开一对独立括号写标量子查询：`AND purchase_cost > (SELECT AVG(IFNULL(purchase_cost, 0)) FROM assets WHERE deleted_at IS NULL)`，且绝不塞进其他表的子查询里。

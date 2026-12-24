@@ -1,16 +1,18 @@
-# 25 天 QA 实战进度追踪（最新：Day 9 完成，准备开启 Day 10）
+# 25 天 QA 实战进度追踪（最新：Day 10 完成 · Phase 2 收官，准备开启 Day 11 / Phase 3）
 
-- **近期完成（Day 9，12/23）**：
-  - **SQL 脱稿盲写（`1 + 2` 进阶换挡首日）**：
-    - 首次实操 `CASE WHEN` 条件分组统计与三表联查 + 历史冷门混搭抽查（`LEFT JOIN ... IS NULL` + `AVG(IFNULL)` 标量子查询），自评批改定位 5 项错因：`usrsname` 拼写（`C2`）、`is in` 语法错（`K10`）、`CASE WHEN` 不完整/误放 `GROUP BY` 下且错用 `HAVING` 替代行级条件聚合（新增 `K11` + `K6`）、`COUNT(*)` 替代 `COUNT(assets.id)`（`K7` 回潮）、标量子查询漏 `IFNULL`（`K3`）；其余 `LEFT JOIN ... IS NULL` 反查、`S2` 主表方向、`K1` `ON ... AND` 与三表 `INNER JOIN` 骨架通过。
-  - **Python `pymysql` 直连 MariaDB 核验（20～25 行，一次跑通）**：
-    - 实测核实本机 `snipeit_db` 容器实际映射端口为 **`13306`**，补装 `pymysql` 后独立补全并跑通 [day9_db_check.py](03-api-and-ai-tests/pytest-scripts/day9_db_check.py)（`DictCursor` + `%s` 参数化 + 环境变量注密 + `finally: conn.close()` + 2 条 `assert`），真库自动复现 `CSV-01`（`id=12`, `purchase_cost: None`），`exit code 0` 验收通过。
-  - **白盒深挖 + GitHub Issues 查重 + 5 份缺陷/观察报告落盘（`04-bug-reports/`）**：
-    - **亲手撰写标杆报告**：[BUG-001](04-bug-reports/BUG-001-csv-import-non-numeric-cost-silently-nullified.md)（`CSV-01` 非数字金额 `abc` 静默置空 `NULL` 入库，三组对照 + `pymysql` 自动化验库 + `SnipeModel.php` L70～84 & `Helper.php` L760～773 `floatval("abc") -> 0.0 -> null` 完整根因链）；
-    - **白盒横向排查 + AI 格式化 + 人工 Review 落盘**：[BUG-002](04-bug-reports/BUG-002-csv-import-validation-returns-500.md)（`CSV-02` `ImportController.php` L424 业务校验失败硬返 `500`，并横向排查同文件 L256 存储写入失败留 `500` 合理、L307 缺文件/越权宜改 `404`、改 L424 前先核前端报错表兼容，客观定级 Medium/P2）、[BUG-003](04-bug-reports/BUG-003-asset-search-like-wildcards-unescaped.md)（`CANDIDATE-02` 搜索 `%`/`_` 未转义 `LIKE` 通配符）、[BUG-004](04-bug-reports/BUG-004-csv-import-error-table-overflow-and-missing-locator.md)（`CSV-03` 报错表 `2758px` 溢出缺行号/`asset_tag`）及 [OBS-001](04-bug-reports/OBS-001-risk-observations-and-by-design-exclusion.md)（`CANDIDATE-01` 白盒证伪 By Design 归档 + 靶点 3/1 不对称 + 20 年 Token + `CSV-04` 合计行）。
-  - **随堂八股与预习**：完成“接口幂等性、防重放与弱网测试点”双层教学与订单支付防重口述检验（纠偏 3 点：对研发先肯定再补风险、补充弱网自动重试与多端/多标签并发场景、查库明确“流水/余额/状态”+ DB 唯一索引/乐观锁兜底）；完成 `SnipeClient` 面向对象封装双层预习（因时间较晚，实敲留待 Day 10）。
+- **近期完成（Day 10，12/24，Phase 2 收尾 + 体感检查点）**：
+  - **SQL 脱稿盲写（`1 + 2` 第 2 日）**：
+    - **真实进步**：`K3`（`AVG(IFNULL)`）、`K10`（纯 `IN` 无 `IS IN`）、`K7`（`LEFT JOIN` 计数未回潮 `COUNT(*)`）今日均未犯；
+    - **暴露硬伤**：`K6 + K11` 连续两天混用（题 2 仍用 `COUNT(purchase_cost)` + `HAVING >= 3000` 代替 `SELECT` 中的 `SUM(CASE WHEN ...)`）；`K4`（题 1 在 `WHERE` 中直接写 `AVG(...)` 且塞进状态子查询，未单开独立标量子查询）；`S1` 回潮（外键错写 `assets.id` 替代 `assets.status_id`）+ 题 1 明细列错写 `COUNT(purchase_cost)` + 题 3 `GROUP BY` 手滑成 `ORDER BY`。
+  - **Python / `pytest` 认知破冰与最小预热落盘**：
+    - 彻底打通大局地图：`pymysql` = 代码版 Navicat、`requests` = 代码版 Postman、`requests.Session()` = Postman 公共文件夹存 Token、`.json()` 转字典 + `isinstance(..., list)` 验类型、`pytest` = 自动监考与报告工具、`@pytest.fixture` = 考前统一发工具箱；
+    - 归档 [day9_snipe_client.py](03-api-and-ai-tests/pytest-scripts/day9_snipe_client.py)，并在“1 示范 + 1 照改”模式下独立正确完成 [test_day10_warmup.py](03-api-and-ai-tests/pytest-scripts/test_day10_warmup.py) 中 5 行 `test_get_csv_asset(client)` 逻辑编写（本机已核实预装 `pytest 7.4.4`，代码逻辑验收通过，待 Day 11 搭骨架时一并 `pytest -v` 实跑验证）。
+  - **🔔 Day 10 体感检查点核心复盘与方法升级（已固化至 `PLAN.md`）**：
+    - **真实反馈**：技术内容难度可接受，但强制从零独立手写陌生库/工程脚手架会迫使反复问 AI，导致效率低且挫败感强；真正高效的是**区分“只需读懂原理与挑刺的脚手架”和“需独立掌握的基础逻辑”**；
+    - **节奏校准**：从 Day 11 起严格执行 **A/B 分层代码学习铁律**——A 类（`pytest` 骨架、`conftest.py`/`yield`、`requests.Session`、`pymysql`、Locust 等）由 AI 先给大局地图 + 最简可跑示范 + 双层讲解，本人实跑 + 轻量改写/挑刺纠偏 + 原理口述验真懂；B 类（SQL 脱稿 + 10～15 行基础 Python/笔试小题）保留轻量独立手写。
+  - **Phase 2 留白处理**：`staff01` API 水平越权（`GET /api/v1/hardware/1`）顺延至 Day 11 直接写进 `pytest` 自动化用例一并实测闭环，无需再单独开 Postman 重复操作。
 - **当前薄弱点与关注项**：
-  - **SQL**：`K11`（`CASE WHEN` 完整写法放 `SELECT`，勿用 `HAVING` 替代行级条件聚合）、`K7`（`LEFT JOIN` 必用 `COUNT(右表.id)`）、`K10`（只有 `IN`，无 `IS IN`）、`K3`（`AVG(IFNULL(col, 0))`）、`C2`（拼写与 `COUNT(` 无空格）；
-  - **Python**：`pymysql` 直连验库已过关，Day 10 补敲 `SnipeClient` 最小请求类 + `pytest` 最小闭环预热。
-- **被测系统状态**：Snipe-IT `v8.8.6`（`localhost:8000`）+ MariaDB `11.8.10`（宿主机实际端口 **`13306`**）运行稳定；Phase 2 核心缺陷单（`BUG-001`～`BUG-004` + `OBS-001`）已全部落盘。
-- **Day 10 第一步任务（12/24，Phase 2 收尾日 + 🔔 Day 10 体感检查点）**：① **P0**：SQL `1+2` 脱稿验收（专攻 `K11` `CASE WHEN` + `K7` + `K10` + `K3` + 三表联查，并附原始 SQL 核验 `K1`/`S4`/`C4` 冲绿灯）；② **P1**：亲手敲完 `day9_snipe_client.py`（面向对象封装最小 `SnipeClient`）+ `pytest` 最小闭环预热（`assert` + 最简 `fixture`）；③ **P2**：补测 `staff01` API 水平越权（`GET /api/v1/hardware/{他人id}`）完成 Phase 2 权限矩阵收口，收尾主动触发 **Day 10 体感检查点**校准 Phase 3 节奏。
+  - **SQL**：头号顽疾是 **`K6 + K11`（混淆“其中 XX 的台数”=`CASE WHEN` 与“只保留 >= N 的组”=`HAVING`）** 与 **`K4`（`WHERE` 禁写聚合函数，标量子查询必独立开括号）**，外加 `S1` 外键回潮；建议从 Day 11 起直接发原始 SQL 批改，连带复验 `K1`/`S4`/`C4` 正式转绿灯；
+  - **Python / `pytest`**：已切换到高效 A/B 分层学法，重点保“真懂每一行 + 能挑 AI 错 + 能改业务断言”。
+- **被测系统状态**：Snipe-IT `v8.8.6`（`localhost:8000`）+ MariaDB `11.8.10`（宿主机实际端口 **`13306`**）运行稳定；本机 Anaconda 已具备 `requests`、`pymysql`、`pytest 7.4.4`；Phase 2 产出（Postman/Newman 集合 + `BUG-001`～`BUG-004` + `OBS-001`）全部封箱完毕。
+- **Day 11 第一步任务（12/25，Phase 3 启动日 + 🔔 Day 11 体感检查点）**：① **P0**：SQL `1+2` 脱稿盲写（贴原始 SQL 批改，专治 `K6+K11`、`K4` 独立标量子查询、`S1` 外键，并验 `K1`/`S4`/`C4` 冲绿）；② **P1**：按新 A/B 分层法启动 `pytest` 最小工程骨架（先跑通 `test_day10_warmup.py`，再由 AI 给出最简分层结构 `api_client.py` + `db_util.py` + `conftest.py` 含 `yield` 清理脏数据并逐行讲透 → 本人实跑 + 轻量改写 2～3 条用例含 `staff01` API 水平越权与查库断言 + 口述验真懂）；③ **P2**：Navicat 实跑 `EXPLAIN` 分析 1 条 Snipe-IT 联查 SQL（`type` / `key` / `Extra`）。
