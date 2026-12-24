@@ -316,3 +316,28 @@ def get_asset_by_tag(asset_tag):
    - 题干说 **“只保留总台数 `>= 2` 的组”** → 是**删掉不达标的整行分组**，这才是 **`HAVING`**。
 2. **`WHERE` 永远不能直接写聚合函数**：
    - `WHERE` 在分组聚合前逐行过滤，此时 `AVG`/`SUM`/`COUNT` 尚未算出；要比较“采购价 > 全表均值”，必须单开一对独立括号写标量子查询：`AND purchase_cost > (SELECT AVG(IFNULL(purchase_cost, 0)) FROM assets WHERE deleted_at IS NULL)`，且绝不塞进其他表的子查询里。
+
+---
+
+## Day 10 晚间抢跑 / Day 11 P1（2026-12-24 晚）：`pytest` 分层工程骨架核心考点
+
+### 1. 四层目录职责分工（`03-api-and-ai-tests/pytest-scripts/framework/`）
+- `api_client.py`（接口封装层）：代码版 Postman，只管发 HTTP 请求，不写 `assert`；
+- `db_util.py`（数据校验层）：代码版 Navicat，直连 MariaDB 查库；
+- `conftest.py`（共享夹具层）：无需 `import` 自动生效，统一管理公共工具箱与数据造删；
+- `test_*.py`（用例层）：专注业务流编排与接口/数据库双端断言。
+
+### 2. 4 个面试必考 `pytest` 与数据库联动原理（含稍专业口语）
+1. **`conftest.py` + `yield` + `try...finally`（异常安全清理脏数据）**：
+   > “`conftest.py` 是 `pytest` 的共享夹具文件，无需导入即可按参数名自动注入。对于写接口测试，我在夹具里用 `yield` 配合 `try...finally` 拆分前置造数（Setup）和后置清理（Teardown）：即使测试用例中途断言失败，框架依然会执行 `yield` 后的清理逻辑删除临时测试数据，保证用例独立性和环境干净。”
+2. **`scope="session"` vs `scope="function"`**：
+   > “无状态或只读复用的公共资源（如鉴权客户端 `admin_client`、数据库连接 `db`）用 `session` 级别全场共享提升效率；会被用例修改状态的测试数据（如临时创建的 `temp_asset`）必须用 `function` 级别，确保每条用例独享隔离数据，避免互相污染。”
+3. **`@pytest.mark.parametrize`（数据驱动 DDT）**：
+   > “通过 `@pytest.mark.parametrize` 把测试数据与校验逻辑解耦，用同一套断言模板批量覆盖多个等价类、边界值或业务拦截场景；每组参数会被拆成独立用例执行与汇报，新增场景只需追加一行测试数据。”
+4. **`pymysql` 连接开启 `autocommit=True`（防 InnoDB 快照假失败）**：
+   > “MySQL InnoDB 默认的事务隔离级别是可重复读（`REPEATABLE READ`），同一数据库连接如果在未提交事务里多次 `SELECT`，看到的始终是首次查询时的旧快照。自动化查库工具开启 `autocommit=True`，可确保每次查询都读到被测接口刚刚提交的最新落库结果，避免快照缓存导致假失败。”
+
+### 3. AI 用例纠偏典型反例（防“HTTP 200 假通过”）
+- **坏代码（AI 常见偷懒写法）**：对 Snipe-IT 强借 `Pending` 资产只写 `assert resp.status_code == 200`。
+- **2 大致命漏洞**：① 业务校验拦截不是 `5xx`，Snipe-IT 实际返回 HTTP `200` + `status: "error"`，只判 `200` 会导致哪怕后端拦截失效违规借出成功，用例也依然亮绿灯假通过；② 漏查数据库 `assigned_to is None`，无法防止“嘴上报错、背地落库”。
+- **防御细节**：查库后先写 `assert row is not None` 再访问 `row["purchase_cost"]`，避免 `None` 下标报 `TypeError`。
