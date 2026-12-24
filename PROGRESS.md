@@ -8,8 +8,8 @@
     - 彻底打通大局地图：`pymysql` = 代码版 Navicat、`requests` = 代码版 Postman、`requests.Session()` = Postman 公共文件夹存 Token、`.json()` 转字典 + `isinstance(..., list)` 验类型、`pytest` = 自动监考与报告工具、`@pytest.fixture` = 考前统一发工具箱；
     - 归档 [day9_snipe_client.py](03-api-and-ai-tests/pytest-scripts/day9_snipe_client.py)，并在“1 示范 + 1 照改”模式下独立正确完成 [test_day10_warmup.py](03-api-and-ai-tests/pytest-scripts/test_day10_warmup.py) 中 5 行 `test_get_csv_asset(client)` 逻辑编写（本机已核实预装 `pytest 7.4.4`，代码逻辑验收通过，待 Day 11 搭骨架时一并 `pytest -v` 实跑验证）。
   - **🔔 Day 10 体感检查点核心复盘与方法升级（已固化至 `PLAN.md`）**：
-    - **真实反馈**：技术内容难度可接受，但强制从零独立手写陌生库/工程脚手架会迫使反复问 AI，导致效率低且挫败感强；真正高效的是**区分“只需读懂原理与挑刺的脚手架”和“需独立掌握的基础逻辑”**；
-    - **节奏校准**：从 Day 11 起严格执行 **A/B 分层代码学习铁律**——A 类（`pytest` 骨架、`conftest.py`/`yield`、`requests.Session`、`pymysql`、Locust 等）由 AI 先给大局地图 + 最简可跑示范 + 双层讲解，本人实跑 + 轻量改写/挑刺纠偏 + 原理口述验真懂；B 类（SQL 脱稿 + 10～15 行基础 Python/笔试小题）保留轻量独立手写。
+    - **真实反馈**：技术内容难度可接受，当日实际专注仅耗约 **2 小时**（远未触及 3.5～4 小时上限）；瓶颈在于强迫从空白硬写陌生库脚手架导致反复问 AI 效率低；优化方向明确为**“去掉低效憋代码内耗，把省出的时间用于增加高密度输入（多看示范/正反例、多讲透原理）+ 轻量理解型例题巩固”**；
+    - **节奏校准**：从 Day 11 起执行 **A/B 分层提效 + 适当加量**——A 类脚手架（`pytest` 骨架、`conftest.py`/`yield`、`requests.Session`、`pymysql`、Locust 等）由 AI 先给大局地图 + 完整示范/正反例 + 详尽双层讲解，本人实跑 + 多组轻量理解型改写/挑刺纠偏 + 口述验真懂；B 类（SQL 脱稿 + 10～15 行基础 Python/笔试思维小题）保轻练加深理解；每日量可适当增加至覆盖 SQL + 工程详讲实操 + 1～2 个八股/场景题 + 1 道笔试基础思维例题。
   - **Phase 2 留白处理**：`staff01` API 水平越权（`GET /api/v1/hardware/1`）顺延至 Day 11 直接写进 `pytest` 自动化用例一并实测闭环，无需再单独开 Postman 重复操作。
 - **当前薄弱点与关注项**：
   - **SQL**：头号顽疾是 **`K6 + K11`（混淆“其中 XX 的台数”=`CASE WHEN` 与“只保留 >= N 的组”=`HAVING`）** 与 **`K4`（`WHERE` 禁写聚合函数，标量子查询必独立开括号）**，外加 `S1` 外键回潮；建议从 Day 11 起直接发原始 SQL 批改，连带复验 `K1`/`S4`/`C4` 正式转绿灯；
