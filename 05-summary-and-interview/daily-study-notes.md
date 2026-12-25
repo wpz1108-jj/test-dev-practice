@@ -341,3 +341,32 @@ def get_asset_by_tag(asset_tag):
 - **坏代码（AI 常见偷懒写法）**：对 Snipe-IT 强借 `Pending` 资产只写 `assert resp.status_code == 200`。
 - **2 大致命漏洞**：① 业务校验拦截不是 `5xx`，Snipe-IT 实际返回 HTTP `200` + `status: "error"`，只判 `200` 会导致哪怕后端拦截失效违规借出成功，用例也依然亮绿灯假通过；② 漏查数据库 `assigned_to is None`，无法防止“嘴上报错、背地落库”。
 - **防御细节**：查库后先写 `assert row is not None` 再访问 `row["purchase_cost"]`，避免 `None` 下标报 `TypeError`。
+
+---
+
+## Day 11（2026-12-25）：MySQL 索引原理、`EXPLAIN` 与 6 大索引失效速查
+
+### 1. 4 个核心索引概念（绑定 `assets` 表）
+- **聚簇索引（主键 `id`）**：B+ 树叶子节点直接存整行完整数据，按 `WHERE id = 12` 查找无需二次翻查。
+- **二级索引（普通索引，如 `idx_tag (asset_tag)`）**：叶子节点只存 **`(索引列值, 主键 id)`**，不存整行数据。
+- **回表**：通过二级索引找到主键 `id` 后，若 `SELECT` 包含索引里没有的列（如 `purchase_cost`、`*`），需再拿主键 `id` 回到聚簇索引取整行。
+- **覆盖索引（死绑定关系）**：**不需要回表 = 命中覆盖索引 = `EXPLAIN` 的 `Extra` 显示 `Using index`**（例如 `idx_tag (asset_tag)` 已含 `asset_tag` 与主键 `id`，`SELECT id, asset_tag WHERE asset_tag LIKE 'ASSET-%'` 无需回表）。
+
+### 2. `EXPLAIN` 必看 4 列
+| 列名 | 作用 | 关键取值 |
+| :--- | :--- | :--- |
+| **`type`** | 访问效率（快 → 慢） | `const` > `eq_ref` > `ref` > `range` > `index` > **`ALL`（全表扫描，大表红线）** |
+| **`key`** | 实际命中的索引 | `NULL` 表示未走索引或索引失效 |
+| **`rows`** | 预估扫描行数 | 越小越好 |
+| **`Extra`** | 额外执行信息 | `Using index`（覆盖索引免回表，极好）；`Using filesort` / `Using temporary`（额外排序/临时表，警报） |
+
+### 3. 6 大高频索引失效场景
+1. **左模糊 `LIKE '%xxx'`**（失效 `ALL`）；右模糊 `LIKE 'ASSET-%'` 走 `range` 有效；
+2. **对索引列用函数或运算**（如 `YEAR(purchase_date) = 2026`、`id + 1 = 13`）；
+3. **隐式类型转换**：`varchar` 字符串列漏加单引号（如 `WHERE asset_tag = 202601`）触发隐式转换导致失效；*(反过来 `INT` 列加单引号 `id = '12'` 只转右边常量，索引不失效)*；
+4. **联合索引违背最左前缀原则**：联合索引 `(model_id, status_id)` 跳过最左列直接查 `WHERE status_id = 2` → **不走索引**；查 `model_id` 或 `model_id + status_id` 才走索引；
+5. **`OR` 连接未建索引的列**（如 `WHERE id = 12 OR notes = 'abc'`）；
+6. **`!=` / `NOT IN` 或扫描比例过高**（或极小表如十几行）：优化器成本评估认为全表扫描更快。
+
+### 4. 稍专业口语表述（面试直接用）
+> “分析慢 SQL 时，我会在查询前加 `EXPLAIN` 看执行计划，重点盯 `type`、`key`、`rows` 和 `Extra` 四列：`type` 最好能达到 `const`、`ref` 或 `range`，大表出现 `ALL` 全表扫描需要重点优化；`key` 确认实际命中的索引；`Extra` 出现 `Using index` 说明命中覆盖索引免去了回表查询，性能最好，而 `Using filesort` 或 `Using temporary` 说明排序或分组未走索引。评审 SQL 时会重点防 `LIKE '%xxx'` 左模糊、索引列函数/运算、字符串列漏引号引发的隐式类型转换、联合索引违背最左前缀原则以及 `OR` 混入无索引列。”
