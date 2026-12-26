@@ -91,14 +91,7 @@ def test_bug001_csv_text_cost_null_in_db(admin_client, db):
     """BUG-001 回归验证：接口与数据库双端核验 ASSET-CSV-TEXTCOST 采购价为 NULL"""
     resp = admin_client.get_asset(12)
     assert resp.status_code == 200
-    assert resp.json()["asset_tag"] == "ASSET-CSV-TEXTCOST"
+    assert resp.json().get("asset_tag") == "ASSET-CSV-TEXTCOST"
     row = db.get_asset_by_id(12)
     assert row is not None
     assert row["purchase_cost"] is None
-
-def test_bug001_csv_text_cost_null_in_db(admin_client, db):
-    resp = admin_client.get_asset(12)
-    resp.status_code ==200
-    assert resp.json().get["asset_tag"] == "ASSET-CSV-TEXTCOST"
-    r0w = db.get_asset_by_id(12)
-    assert resp.row["purchase_cost"] is None

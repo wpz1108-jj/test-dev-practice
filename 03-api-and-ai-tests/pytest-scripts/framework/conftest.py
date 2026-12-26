@@ -1,8 +1,28 @@
 import os
 import uuid
+from pathlib import Path
 import pytest
 from api_client import SnipeClient
 from db_util import SnipeDB
+
+
+def _load_local_env():
+    """自动加载同目录 .env 文件（不覆盖已显式设置的外部环境变量，方便 PyCharm 单条/全量直接点运行）"""
+    env_path = Path(__file__).resolve().parent / ".env"
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
+
+
+_load_local_env()
 
 BASE_URL = os.getenv("SNIPEIT_BASE_URL", "http://localhost:8000")
 
@@ -65,3 +85,5 @@ def temp_asset(admin_client):
     finally:
         # 无论用例成功还是中途 assert 崩溃，这里一定执行，防止数据库留脏数据
         admin_client.delete_asset(asset["id"])
+
+
