@@ -4,6 +4,8 @@ from api_client import SnipeClient
 from conftest import BASE_URL
 
 
+@pytest.mark.smoke
+@pytest.mark.crud
 def test_asset_checkout_and_checkin_with_db_verify(admin_client, db, temp_asset):
     """
     核心闭环用例：临时造数 -> 借出给 staff01(id=2) -> 查库验 assigned_to=2 -> 归还 -> 查库验归空
@@ -31,6 +33,7 @@ def test_asset_checkout_and_checkin_with_db_verify(admin_client, db, temp_asset)
     assert row_after_in["assigned_to"] is None
 
 
+@pytest.mark.boundary
 @pytest.mark.parametrize(
     "case_name, method, path, payload, expected_keyword",
     [
@@ -71,6 +74,8 @@ def test_business_rule_intercepts(admin_client, case_name, method, path, payload
     assert expected_keyword.lower() in messages_text, f"[{case_name}] 报错文案不符: {messages_text}"
 
 
+@pytest.mark.smoke
+@pytest.mark.auth
 def test_unauthenticated_returns_401():
     """未携带 Token 访问受保护接口，应返回标准 HTTP 401"""
     anon_client = SnipeClient(BASE_URL, token=None)
@@ -80,6 +85,7 @@ def test_unauthenticated_returns_401():
     assert body.get("error") or body.get("message")
 
 
+@pytest.mark.auth
 def test_staff_horizontal_privilege_escalation_returns_403(staff_client):
     """Phase 2 留白收口：普通员工 Token 越权查他人资产（id=1），应返回 HTTP 403"""
     resp = staff_client.get_asset(1)
@@ -87,6 +93,7 @@ def test_staff_horizontal_privilege_escalation_returns_403(staff_client):
     assert resp.json().get("message") == "This action is unauthorized."
 
 
+@pytest.mark.regression
 def test_bug001_csv_text_cost_null_in_db(admin_client, db):
     """BUG-001 回归验证：接口与数据库双端核验 ASSET-CSV-TEXTCOST 采购价为 NULL"""
     resp = admin_client.get_asset(12)

@@ -411,3 +411,27 @@ def get_asset_by_tag(asset_tag):
 3. **非功能 6 维度（3 分，口诀：界易兼性安异）**：界面、易用、兼容、性能、安全（加密/防注入/防爆破/防撞库/越权）、异常（弱网/断网/连点/多端并发）；
 4. **优先级意识（1 分）**：明确说出最先测的 3 条 P0 冒烟用例；
 5. **深度加分点（2 分）**：抓包/Postman 绕过前端验后端校验、查库核对落库与日志、并发/幂等验防击穿。
+
+
+---
+
+## Day 13（2026-12-27）：SQL `NOT IN NULL` 陷阱 + `pytest-html` 报告与 4 大 AI 纠偏要点 + Python 保序去重
+
+### 1. SQL 高频面试坑：`NOT IN (子查询)` 遇到 `NULL`
+- **现象**：用 `WHERE id NOT IN (SELECT student_id FROM scores ...)` 查“没考某门课的学生”时，只要子查询结果中**出现任意一条 `NULL`**，整条查询就会直接返回 **0 行空结果**（因为 `id != NULL` 的逻辑值是 `UNKNOWN` 而非 `TRUE`）。
+- **避坑**：在子查询里显式补 `AND student_id IS NOT NULL`，或者直接改用 `LEFT JOIN ... WHERE 右表.id IS NULL`。
+- **跨库小提示**：MySQL 允许 `HAVING` 引用 `SELECT` 别名，但 Oracle/标准 SQL 不允许——写 `HAVING AVG(score) >= 80 AND COUNT(course_id) >= 2` 跨库最稳。
+
+### 2. `pytest-html` 测试报告与 4 大真实 AI 代码纠偏要点
+- **独立 HTML 报告**：安装 `pytest-html`，在 `pytest.ini` 的 `addopts` 配置 `--html=reports/report.html --self-contained-html`（并注册 `markers`），运行后自动生成单文件可视化报告，可直接浏览器打开或作为 CI 归档产物。
+- **Review AI 接口自动化代码的 4 个高频漏洞（均已落盘 [ai-review-corrections.md](../03-api-and-ai-tests/ai-review-corrections.md)）**：
+  1. **只断言 HTTP `200` 假通过**：Snipe-IT 业务拦截也返 `200`，必须联动断言 `status == "error"` + 查库核验落库未篡改；
+  2. **未连真系统瞎猜状态码与 JSON 结构**：如把业务拦截乱猜 `422`/`403`、把 `POST` 的 `status/payload` 包装套到 `GET` 上炸 `KeyError`；
+  3. **已知未修缺陷漏标 `@pytest.mark.xfail`**：裸跑把构建染红，用 `skip` 又完全不跑；标 `xfail` 未修报 `XFAIL`、修好报 `XPASS` 自动提醒验收；
+  4. **查库未判 `None` + 漏开 `autocommit=True`**：防 `TypeError` 与 InnoDB 默认可重复读快照假失败。
+- **稍专业口语表述（面试直接用）**：
+  > “我把 Snipe-IT 接口自动化扩充到了 19 条，覆盖 CRUD、借还幂等、鉴权越权、参数边界和已知 Bug 回归，通过 `pytest-html` 输出独立 HTML 报告并打通了 `-m smoke` 分组执行。用 AI 辅助写用例时我会重点 Review 四件事：一是防只断言 200 的假通过，补齐业务字段和查库双断言；二是核对抓包真实响应防止 AI 瞎猜状态码和 JSON 层级；三是已知未修缺陷用 `@pytest.mark.xfail` 持续跟踪；四是查库连接开 `autocommit=True` 且取值前判 `None`。”
+
+### 3. Python 笔试高频：列表去重保序（`O(n)` 写法）
+- 不能直接 `list(set(nums))`（集合无序会打乱原顺序）；
+- 用辅助集合 `seen = set()` 配合结果列表 `res = []`，遍历元素若 `num not in seen` 则同时 `seen.add(num)` 和 `res.append(num)`——因为 `set` 底层是哈希表、查重 `O(1)`，比直接 `if num not in res`（列表查找 `O(n)`）整体快一个量级（`O(n)` vs `O(n²)`）。

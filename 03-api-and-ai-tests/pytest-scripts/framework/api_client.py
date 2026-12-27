@@ -24,20 +24,27 @@ class SnipeClient:
             timeout=self.timeout,
         )
 
-    def list_assets(self, limit=5):
-        return self.request("GET", "/api/v1/hardware", params={"limit": limit})
+    def list_assets(self, limit=5, search=None):
+        params = {"limit": limit}
+        if search is not None:
+            params["search"] = search
+        return self.request("GET", "/api/v1/hardware", params=params)
 
     def get_asset(self, asset_id):
         return self.request("GET", f"/api/v1/hardware/{asset_id}")
 
-    def create_asset(self, asset_tag, name, model_id=2, status_id=2):
+    def create_asset(self, asset_tag, name, model_id=2, status_id=2, **extra):
         payload = {
             "asset_tag": asset_tag,
             "name": name,
             "model_id": model_id,
             "status_id": status_id,
         }
+        payload.update(extra)
         return self.request("POST", "/api/v1/hardware", json=payload)
+
+    def update_asset(self, asset_id, **fields):
+        return self.request("PATCH", f"/api/v1/hardware/{asset_id}", json=fields)
 
     def checkout_asset(self, asset_id, user_id, note="pytest auto checkout"):
         payload = {
