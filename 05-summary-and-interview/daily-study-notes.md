@@ -483,3 +483,34 @@ def get_asset_by_tag(asset_tag):
 ### 7. SQL 窗口函数与 `NULL` 隐蔽防坑补记
 - **分组 Top-N**：`ROW_NUMBER() OVER (PARTITION BY 分组列 ORDER BY 排序列 DESC) AS rn`，外层 `WHERE t.rn <= N`（防脏单补 `AND amount IS NOT NULL`；并列保留用 `DENSE_RANK()`）。
 - **条件求和防 `NULL`**：`SUM(CASE WHEN cond THEN IFNULL(amount, 0) ELSE 0 END)`，防止满足条件但 `amount` 为 `NULL` 时整列返回 `NULL` 而非 `0`。
+
+
+---
+
+## Day 15（2026-12-29）：HTTP 系统化 + 接口测试设计 6 维度与四层断言 + Mock + SQL DDL/DML
+
+### 1. URL、HTTP 报文与 5 种方法
+- **URL 6 部分**：`协议://主机:端口/路径?查询参数#锚点`（HTTP 默认 `80`，HTTPS 默认 `443`；`#锚点` 不发给服务器）。
+- **报文 4 部分**：请求（请求行 / 请求头 / 空行 / 请求体）；响应（状态行 / 响应头 / 空行 / 响应体）。
+- **5 种方法**：`GET`（查、幂等）、`POST`（增/写、非幂等）、`PUT`（**全量更新**整条覆盖、幂等）、`PATCH`（**局部更新**只改传入字段）、`DELETE`（删、幂等）。
+
+### 2. GET vs POST（S 级最高频）+ 无状态 & HTTPS
+- **GET vs POST**：语义（查幂等 vs 写非幂等）；传参（URL 查询串受长度限仅文本 vs Body 协议不限长支持 JSON/文件）；缓存（可缓存收藏回退无害 vs 默认不缓存）；**安全防坑：HTTP 下两者皆明文，POST 并不比 GET 更安全（仅避免了参数留在 URL 历史和服务器访问日志里），真正防窃听篡改靠 HTTPS**。
+- **HTTP 无状态**：服务端不主动记住前后请求关系，靠每次请求携带 Cookie / Session / Token 自报身份。
+
+### 3. 常用请求头 & 状态码全表
+- **5 大请求头**：
+  - `Content-Type` 必背 3 值：`application/json`（JSON）、`application/x-www-form-urlencoded`（普通表单）、`multipart/form-data`（文件上传）；
+  - `Accept`（期望响应格式）、`Authorization`（`Bearer <token>`）、`Cookie`、`User-Agent`。
+- **高频状态码**：`301` 永久重定向、`302` 临时重定向、`304` 协商缓存命中、`400` 语法/参数错、`401` 未认证、`403` 无权限越权、`404` 路径/资源不存在、`405` 方法不支持、`415` `Content-Type` 不支持、`422` 业务参数校验失败、`429` 触发限流、`500` 后端代码异常、`502` 网关连不上后端、`503` 服务暂不可用、`504` 后端响应超时。
+
+### 4. 接口测试设计 6 大维度 + 四层断言 + Mock
+- **6 维度**：① 正常场景（全必填 / 含选填）；② 参数校验（必填、类型、长度边界、格式、空值、特殊字符、非法枚举/外键）；③ 业务逻辑与接口关联（唯一性、状态流转、增查改删闭环）；④ 鉴权越权（`401`、`403` 垂直/水平）；⑤ 幂等并发（防重放/并发脏数据）；⑥ 协议与安全（`405`/`415`/`400`、SQL 注入/XSS）。
+- **四层断言**：HTTP 状态码 → JSON 结构与字段类型 → 业务字段值（防 `200 + error` 假通过）→ 数据库落库核验。
+- **Mock**：用工具（Postman Mock / Fiddler AutoResponder / `unittest.mock`）伪造可控假响应，解耦第三方或未就绪下游依赖并稳定测异常分支。
+
+### 5. SQL DDL/DML 造数与 `DELETE` vs `TRUNCATE` vs `DROP`
+- 建表末尾建议补 `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;` 防中文乱码。
+- **`DELETE`（DML）**：按 `WHERE` 逐行删，支持事务 `ROLLBACK`，自增 ID 继续递增；
+- **`TRUNCATE`（DDL）**：一次性清空整表数据页，不可回滚，速度极快，重置 `AUTO_INCREMENT` 为 1；
+- **`DROP`（DDL）**：连数据带表结构一起彻底删除，不可回滚。
